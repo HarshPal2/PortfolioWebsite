@@ -2610,7 +2610,7 @@ html.is-transition-loading * { cursor: progress !important; }
   float: left;
   line-height: 0.8;
   margin: 6px 12px 0 0;
-  color: #111111;
+  color: #ffffff;
 }
 
 .kb-hero-img-wrap {
