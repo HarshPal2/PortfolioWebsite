@@ -66,13 +66,12 @@
       ph = pw / ratio;
       cx = vw / 2; cy = Math.max(70 + ph / 2, (vh - 84) / 2 + 20);
     } else {
-      // between the glasses (left) and the jars (right), on the marble, above the controls
-      var aL = Math.max(16, X(13.5)), aR = Math.min(vw - 16, X(71.5));
-      var aT = Math.max(66, Y(MARBLE.t) + 14), aB = Math.min(vh - 82, Y(MARBLE.b) - 14);
-      ph = Math.min(aB - aT, (aR - aL) / 2 / ratio, 720);
+      // held close to the camera: the open book fills most of the screen (about 80% of its
+      // height, at most 78% of its width), centred, clear of the back link and the controls
+      var aT = 56, aB = vh - 84;
+      ph = Math.min(aB - aT, vh * 0.8, vw * 0.78 / 2 / ratio);
       pw = ph * ratio;
-      if (pw < 340) { aL = 16; aR = vw - 16; ph = Math.min(aB - aT, (aR - aL) / 2 / ratio, 720); pw = ph * ratio; }
-      cx = (aL + aR) / 2; cy = (aT + aB) / 2;
+      cx = vw / 2; cy = (aT + aB) / 2;
     }
     pw = Math.floor(pw); ph = Math.floor(ph);
     var bw = portrait ? pw : pw * 2;
