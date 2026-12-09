@@ -106,37 +106,38 @@
   // GluSight artboards (copy taken from the case study already on the site)
   var ARTBOARDS = [
     { name: 'Cover', html:
-      '<p class="ab-kicker">Case study · Medical UX/UI · 2026</p><h1>GluSight</h1>' +
-      '<p class="ab-lead">What if your glucose monitor could tell you what happens next?</p>' +
+      '<p class="ab-kicker">Case study · Research and UI design · 2026</p><h1>GluSight</h1>' +
+      '<p class="ab-lead">A glucose app that helps people feel prepared, not panicked.</p>' +
       '<img src="' + R + 'glusight-ref-01-hero-phone.webp" alt="GluSight concept: the current reading with a prediction graph on a phone">' +
       '<p class="ab-note">GluSight is an independent design concept.</p>' },
+    { name: 'What people told me', html:
+      '<p class="ab-kicker">02 · The problem</p><h2>What people told me</h2>' +
+      '<p>Three interviews: type 1, type 2 and prediabetes. The hardest part wasn&rsquo;t the numbers. It was how the numbers made people feel.</p>' +
+      '<blockquote class="ab-quote">&ldquo;I had to keep checking the monitor to see if it&rsquo;s getting worse or if it&rsquo;s getting better.&rdquo;</blockquote>' +
+      '<ol class="ab-list"><li>Highs cause stress, and worrying seems to make it worse.</li><li>Lows cause panic, especially outdoors.</li>' +
+      '<li>Re-checking to see the direction.</li><li>Distrust of accuracy.</li><li>Night checking varies.</li></ol>' },
     { name: 'The idea', html:
-      '<p class="ab-kicker">02 · Introducing GluSight</p><h2>The idea</h2>' +
-      '<p>Instead of focusing only on the current reading, GluSight explores how a possible future glucose trend could help people anticipate changes and better understand their glucose information.</p>' +
-      '<ol class="ab-list"><li><b>Current glucose.</b> A clear view of the current reading and its trend.</li>' +
-      '<li><b>Predicted glucose trend.</b> A visual projection of a possible future trend.</li>' +
-      '<li><b>Communicating uncertainty.</b> Observed readings kept apart from estimated future values.</li>' +
-      '<li><b>Contextual information.</b> Meals, activity, medication, stress and sleep to help make sense of changing patterns.</li></ol>' },
+      '<p class="ab-kicker">03 · Insight to idea</p><h2>How might we&hellip;</h2>' +
+      '<p>&hellip;help people see where their glucose is heading, calmly enough that it prepares them instead of worrying them?</p>' +
+      '<ol class="ab-list"><li><b>Current glucose.</b> The reading and its trend, clear at a glance.</li>' +
+      '<li><b>Predicted trend.</b> Where glucose may go next, so a high or a low is less of a surprise.</li>' +
+      '<li><b>Honest uncertainty.</b> Measured and estimated values look different.</li>' +
+      '<li><b>Context.</b> Meals, activity, medication, stress and sleep, to explain why glucose is changing.</li></ol>' },
     { name: 'Early sketches', html:
-      '<p class="ab-kicker">03 · A closer look</p><h2>Where the screens started</h2>' +
+      '<p class="ab-kicker">04 · Sketch to screen</p><h2>Where the screens started</h2>' +
       '<p>Three rough pencil sketches, shown as drawn, in the order I drew them.</p>' +
       '<div class="ab-row3"><figure><img src="' + R + 'glusight-sketch-1.webp" alt="Pencil sketch 1: reading with direction arrow, suggested actions and a graph"><figcaption>Sketch 1</figcaption></figure>' +
       '<figure><img src="' + R + 'glusight-sketch-2.webp" alt="Pencil sketch 2: low-glucose alert at night"><figcaption>Sketch 2</figcaption></figure>' +
       '<figure><img src="' + R + 'glusight-sketch-3.webp" alt="Pencil sketch 3: reading with an expected range ahead"><figcaption>Sketch 3</figcaption></figure></div>' },
     { name: 'Screens', html:
-      '<p class="ab-kicker">03 · A closer look</p><h2>Home, Log Meal and Settings</h2>' +
-      '<p>Concept screens with sample data. Recorded glucose is a solid line and the predicted continuation a dashed line, so what is measured stays separate from what is estimated.</p>' +
+      '<p class="ab-kicker">04 · Sketch to screen</p><h2>Home, Log Meal and Settings</h2>' +
+      '<p>Every screen answers something people told me. Recorded glucose is a solid line and the prediction a dashed line, so measured never looks like estimated.</p>' +
       '<div class="ab-row3"><figure><img src="' + R + 'glusight-screen-home.webp" alt="Home screen with reading, trend and prediction graph"><figcaption>Home</figcaption></figure>' +
       '<figure><img src="' + R + 'glusight-screen-log-meal.webp" alt="Log Meal screen with quick categories"><figcaption>Log Meal</figcaption></figure>' +
       '<figure><img src="' + R + 'glusight-screen-settings.webp" alt="Settings screen with health setup and alert controls"><figcaption>Settings</figcaption></figure></div>' },
-    { name: 'Research', html:
-      '<p class="ab-kicker">04 · Research & insights</p><h2>Type 1, Type 2 and Prediabetes</h2>' +
-      '<p>Three consenting, anonymised interviews.</p>' +
-      '<ol class="ab-list"><li>Highs cause stress, and worrying seems to make it worse.</li><li>Lows cause panic, especially outdoors.</li>' +
-      '<li>Night checking varies.</li><li>Re-checking to see the direction.</li><li>Distrust of accuracy.</li></ol>' },
     { name: 'Reflection', html:
-      '<p class="ab-kicker">05 · Reflection</p><h2>Looking beyond monitoring</h2>' +
-      '<p>GluSight began with a question about what glucose monitoring could offer beyond the present reading. The concept explores how communicating possible future trends might help people make sense of their glucose information.</p>' +
+      '<p class="ab-kicker">05 · Reflection</p><h2>What this project taught me</h2>' +
+      '<p>GluSight began with a question about what glucose monitoring could offer beyond the present reading. Listening to people turned it into a question about feeling prepared instead of anxious.</p>' +
       '<button type="button" class="ab-cta" data-fos-action="kitchen">Read the full case study in the Kitchen &rarr;</button>' }
   ];
 

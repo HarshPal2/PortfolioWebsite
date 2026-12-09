@@ -2610,8 +2610,10 @@ html.is-transition-loading * { cursor: progress !important; }
   float: left;
   line-height: 0.8;
   margin: 6px 12px 0 0;
-  color: #ffffff;
+  color: currentColor;
 }
+/* white drop cap on the dark marble table (desktop) */
+#kitchen-blog-stage.kb-table-mode .kb-section-hook .kb-lead-text::first-letter { color: #ffffff; }
 
 .kb-hero-img-wrap {
   width: 100%;
@@ -4076,3 +4078,30 @@ html.is-transition-loading * { cursor: progress !important; }
 
 /* Film covers the entire screen, like the Home view */
 #kitchen-blog-stage.kb-table-mode .kb-table-film { inset: 0; border-radius: 0; box-shadow: none; background: rgba(6, 4, 3, .5); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---- GluSight case study: snapshot, hook quote, detail panels, decisions (2026-12) ---- */
+#kitchen-article-canvas .kb-snapshot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 28px;margin:34px 0 0;padding:22px 0;border-top:1px solid rgba(128,118,108,.35);border-bottom:1px solid rgba(128,118,108,.35)}
+#kitchen-article-canvas .kb-snapshot div{min-width:0}
+#kitchen-article-canvas .kb-snapshot dt{margin:0 0 6px;font-size:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#ff6a2b}
+#kitchen-article-canvas .kb-snapshot dd{margin:0;font-size:17px;line-height:1.45}
+#kitchen-article-canvas .kb-hook-quote{margin:34px 0 0;padding:4px 0 4px 22px;border-left:4px solid #ff6a2b}
+#kitchen-article-canvas .kb-hook-quote p{margin:0;font-family:'GFS Didot',Georgia,serif;font-size:clamp(22px,2.1vw,30px);line-height:1.35;font-style:italic}
+#kitchen-article-canvas .kb-hook-quote cite{display:block;margin-top:10px;font-style:normal;font-size:16px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+#kitchen-article-canvas .kb-detail{margin:18px 0 6px;border:1px solid rgba(128,118,108,.4);border-radius:10px;padding:0 18px}
+#kitchen-article-canvas .kb-detail summary{cursor:pointer;list-style:none;padding:14px 0;font-size:16px;font-weight:600;letter-spacing:.02em;color:#ff6a2b}
+#kitchen-article-canvas .kb-detail summary::-webkit-details-marker{display:none}
+#kitchen-article-canvas .kb-detail summary::before{content:'+';display:inline-block;width:1.2em;font-weight:700}
+#kitchen-article-canvas .kb-detail[open] summary::before{content:'\2013'}
+#kitchen-article-canvas .kb-detail summary:focus-visible{outline:2px solid #ff6a2b;outline-offset:4px;border-radius:4px}
+#kitchen-article-canvas .kb-detail[open]{padding-bottom:16px}
+#kitchen-article-canvas .kb-detail .kb-papers-list{margin-top:4px}
+#kitchen-article-canvas .kb-why{padding:12px 16px;border-left:3px solid #ff6a2b;background:rgba(255,106,43,.08);border-radius:0 8px 8px 0}
+#kitchen-article-canvas .kb-decisions{list-style:none;counter-reset:dec;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#kitchen-article-canvas .kb-decisions li{counter-increment:dec;min-width:0;padding:18px 20px;border:1px solid rgba(128,118,108,.35);border-radius:12px}
+#kitchen-article-canvas .kb-decisions li::before{content:'0' counter(dec);display:block;margin-bottom:8px;font-size:16px;font-weight:600;letter-spacing:.08em;color:#ff6a2b}
+#kitchen-article-canvas .kb-decisions h4{margin:0 0 6px;font-size:20px;line-height:1.3}
+#kitchen-article-canvas .kb-decisions p{margin:0;font-size:16px;line-height:1.55}
+@media (max-width:800px){
+  #kitchen-article-canvas .kb-snapshot{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #kitchen-article-canvas .kb-decisions{grid-template-columns:1fr}
+}
