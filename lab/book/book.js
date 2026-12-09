@@ -371,7 +371,7 @@
     // 0 front cover
     list.push({ cover: true, html: '<div class="cover-frame"></div><div class="page-inner">' + MARK + '<h1>Case Studies</h1><div class="rule"></div><div class="by">Harsh Pal</div></div>' });
     // 1 ex libris, 2 contents
-    list.push({ inside: true, html: '<div class="page-inner"><div class="ex-libris">' + MARK + '<p>From the kitchen counter of Harsh&nbsp;Pal</p><span>Design, 3D and visual work, 2025&#8209;2026</span></div></div>' });
+    list.push({ inside: true, html: '<div class="page-inner"><div class="ex-libris" role="img" aria-label="Harsh Pal">' + MARK + '</div></div>' });
     var toc = '<div class="page-inner"><p class="kicker">Inside</p><h2 class="title">Contents</h2><div class="rule"></div><ol class="toc-list">';
     C.projects.forEach(function (p, i) {
       toc += '<li><button type="button" class="toc-btn" data-page="' + tocStarts[i] + '"><span class="t">' + esc(p.label) + '</span><span class="dots"></span><span class="pg">' + tocStarts[i] + '</span></button></li>';

@@ -99,7 +99,7 @@ button { font: inherit; }
 .toc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .ex-libris { margin: auto; text-align: center; color: var(--ink-soft); }
-.ex-libris svg { width: 64px; height: auto; color: var(--ink); opacity: .85; }
+.ex-libris svg { width: calc(var(--page-w) * 0.34); height: auto; color: var(--ink); opacity: .85; display: block; margin: 0 auto; }
 .ex-libris p { font-family: 'GFS Didot', Georgia, serif; font-size: 20px; margin: 14px 0 4px; color: var(--ink); }
 .ex-libris span { font-size: 16px; }
 
