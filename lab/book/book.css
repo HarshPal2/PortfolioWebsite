@@ -169,3 +169,7 @@ button { font: inherit; }
 /* No dark film when the hard covers turn: the library's cover gradients are switched off
    (the jaali light and the cast shadows already give the cover its shading). */
 .stf__hardShadow, .stf__hardInnerShadow { display: none !important; }
+
+/* inside of the covers: a paper endpaper glued to the board */
+.page.endpaper { background-color: #efe6d4; }
+.page.endpaper::after { display: none; }

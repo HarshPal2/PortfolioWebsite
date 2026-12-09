@@ -106,7 +106,7 @@
     wrap.style.transformOrigin = ocx + 'px ' + (G.ph / 2) + 'px';
     wrap.style.transform = 'translate(' + pose.x.toFixed(2) + 'px,' + pose.y.toFixed(2) + 'px) rotate(' + pose.r.toFixed(3) + 'deg) scale(' + pose.k.toFixed(4) + ')';
     placeEdges();
-    dirty();
+    needs = true; draw();   // same frame as the transform, so the light never lags behind the book
   }
   // the block of pages under whatever is lying open (or the cover when shut)
   function placeEdges() {
@@ -122,16 +122,27 @@
     }
     edges.style.left = l + 'px'; edges.style.width = w + 'px'; edges.style.height = G.ph + 'px';
   }
-  // pages PageFlip is currently showing (the turning page included), in screen pixels
+  // Where the open book is lying, in screen pixels: the page(s) of the current spread, plus the
+  // hard board while it is turning. (PageFlip keeps other pages in the DOM, parked out of sight,
+  // so its elements can't be used directly.)
   function visibleRects() {
     var out = [];
     if (!flip) return out;
-    var items = bookEl.querySelectorAll('.stf__item');
-    for (var n = 0; n < items.length; n++) {
-      var it = items[n];
-      if (it.style.display === 'none') continue;
+    var x0 = G.left + pose.x, y0 = G.top + pose.y;
+    var box = function (l) { return { left: l, top: y0, right: l + G.pw, bottom: y0 + G.ph, width: G.pw, height: G.ph }; };
+    if (G.portrait) out.push(box(x0));
+    else {
+      var idx = flip.getCurrentPageIndex(), n = flip.getPageCount();
+      if (idx <= 0) out.push(box(x0 + G.pw));
+      else if (idx >= n - 1) out.push(box(x0));
+      else { out.push(box(x0)); out.push(box(x0 + G.pw)); }
+    }
+    var items = bookEl.querySelectorAll('.stf__item.--hard');
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k];
+      if (it.style.display === 'none' || !/rotateY/.test(it.style.transform || '')) continue;
       var r = it.getBoundingClientRect();
-      if (r.width > 4 && r.height > 4) out.push(r);
+      if (r.width > 4 && r.height > 4 && r.right > 0 && r.left < G.vw) out.push(r);
     }
     return out;
   }
@@ -301,7 +312,7 @@
     // 0 front cover
     list.push({ cover: true, html: '<div class="cover-frame"></div><div class="page-inner">' + MARK + '<h1>Case Studies</h1><div class="rule"></div><div class="by">Harsh Pal</div></div>' });
     // 1 ex libris, 2 contents
-    list.push({ html: '<div class="page-inner"><div class="ex-libris">' + MARK + '<p>From the kitchen counter of Harsh&nbsp;Pal</p><span>Design, 3D and visual work, 2025&#8209;2026</span></div></div>' });
+    list.push({ inside: true, html: '<div class="page-inner"><div class="ex-libris">' + MARK + '<p>From the kitchen counter of Harsh&nbsp;Pal</p><span>Design, 3D and visual work, 2025&#8209;2026</span></div></div>' });
     var toc = '<div class="page-inner"><p class="kicker">Inside</p><h2 class="title">Contents</h2><div class="rule"></div><ol class="toc-list">';
     C.projects.forEach(function (p, i) {
       toc += '<li><button type="button" class="toc-btn" data-page="' + tocStarts[i] + '"><span class="t">' + esc(p.label) + '</span><span class="dots"></span><span class="pg">' + tocStarts[i] + '</span></button></li>';
@@ -309,7 +320,9 @@
     toc += '</ol></div>';
     list.push({ html: toc });
     body.forEach(function (b) { list.push({ body: b }); });
-    if (list.length % 2 === 0) list.push({ html: '<div class="page-inner"></div>' });   // so the back cover closes on the left
+    // inside back cover (board), keeping the count even so the back cover closes on the left
+    if (list.length % 2 === 1) list.push({ html: '<div class="page-inner"></div>' });
+    list.push({ inside: true, html: '<div class="page-inner"></div>' });
     list.push({ cover: true, back: true, html: '<div class="cover-frame"></div><div class="page-inner">' + MARK + '<div class="by">harshdesignspal.com</div></div>' });
     return list;
   }
@@ -318,8 +331,8 @@
     bookEl.innerHTML = '';
     var els = [];
     list.forEach(function (d, i) {
-      var pg = h('div', 'page' + (d.cover ? ' cover' : '') + (d.back ? ' back' : ''));
-      if (d.cover) pg.setAttribute('data-density', 'hard');
+      var pg = h('div', 'page' + (d.cover ? ' cover' : '') + (d.back ? ' back' : '') + (d.inside ? ' endpaper' : ''));
+      if (d.cover || d.inside) pg.setAttribute('data-density', 'hard');
       if (d.body) {
         var inner = h('div', 'page-inner');
         d.body.nodes.forEach(function (n) { inner.appendChild(n); });
@@ -328,13 +341,15 @@
       } else {
         pg.innerHTML = d.html;
       }
-      if (!d.cover && i > 2) { var num = h('div', 'page-num'); num.textContent = i; pg.appendChild(num); }
+      if (!d.cover && !d.inside && i > 2) { var num = h('div', 'page-num'); num.textContent = i; pg.appendChild(num); }
       els.push(pg);
       bookEl.appendChild(pg);
     });
     return els;
   }
 
+  var turning = false;
+  function followTurn() { if (!turning) { dirty(); return; } needs = true; draw(); requestAnimationFrame(followTurn); }
   function initFlip(startPage) {
     if (flip) { try { flip.destroy(); } catch (e) {} flip = null; bookEl = document.createElement('div'); bookEl.className = 'book'; bookEl.id = 'book'; wrap.insertBefore(bookEl, catcher); }
     pages = renderPages(buildPages());
@@ -346,7 +361,11 @@
     });
     flip.loadFromHTML(pages);
     flip.on('flip', onFlip);
-    flip.on('changeState', function () { dirty(); });
+    flip.on('changeState', function (e) {
+      turning = e.data === 'flipping' || e.data === 'user_fold' || e.data === 'fold_corner';
+      if (turning) followTurn();
+      dirty();
+    });
     // clicks inside the pages: contents entries and prints. Pressing on them must not start a page
     // turn, so the press is stopped before the page-turn code sees it.
     bookEl.addEventListener('click', onBookClick);
@@ -525,8 +544,8 @@
   printLayer.addEventListener('click', putBack);
 
   // ---------- light and shadows ----------
-  var needs = false;
-  function dirty() { if (!needs) { needs = true; requestAnimationFrame(draw); } }
+  var needs = false, queued = false;
+  function dirty() { needs = true; if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; if (needs) draw(); }); } }
 
   function quadsOfBook() {
     if (!G || state === 'away') return [];
