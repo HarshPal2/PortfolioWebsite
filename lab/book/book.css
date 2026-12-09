@@ -133,7 +133,7 @@ button { font: inherit; }
 .loose-print .cap { font-family: 'Caveat', 'Segoe Print', cursive; font-size: 24px; line-height: 1.15; color: #3c3530; padding: 9px 4px 12px; }
 
 /* ---------- UI on the counter ---------- */
-.hint, .controls, .back { z-index: 5; }
+.hint, .controls, .back-link { z-index: 5; }
 .hint {
   position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 10px);
   margin: 0; padding: 10px 18px; border-radius: 999px; background: rgba(24, 18, 14, .62); color: #f6efe4;
@@ -152,12 +152,12 @@ button { font: inherit; }
 .ctl:hover { background: rgba(255, 255, 255, .12); }
 .ctl:focus-visible { outline: 2px solid #ffb27a; outline-offset: 1px; }
 .ctl:disabled { opacity: .35; cursor: default; }
-.back {
+.back-link {
   position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: calc(16px + env(safe-area-inset-left, 0px));
   padding: 10px 16px; border-radius: 999px; background: rgba(24, 18, 14, .58); color: #f6efe4; text-decoration: none; font-size: 16px;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
-.back:focus-visible { outline: 2px solid #ffb27a; outline-offset: 2px; }
+.back-link:focus-visible { outline: 2px solid #ffb27a; outline-offset: 2px; }
 
 /* hidden measuring page used to flow the text into pages */
 .measure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
@@ -165,3 +165,7 @@ button { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .hint, .controls { transition: none; }
 }
+
+/* No dark film when the hard covers turn: the library's cover gradients are switched off
+   (the jaali light and the cast shadows already give the cover its shading). */
+.stf__hardShadow, .stf__hardInnerShadow { display: none !important; }

@@ -42,8 +42,8 @@
 
   // ---------- geometry ----------
   var G = null;                          // layout
-  var pose = { x: 0, y: 0, r: 0, h: 0 };  // book-wrap offset from its open position, rotation, lift (0 = on the counter)
-  var openP = 0;                         // 0 closed (cover only) .. 1 open spread, for the light footprint
+  var pose = { x: 0, y: 0, r: 0, h: 0, k: 1 };  // offset from the open position, rotation, lift (0 = on the counter), scale
+  var CLOSED_SCALE = 0.66;                // the closed book on the counter; it comes up to full size when tapped
   var state = 'away';                    // away, arriving, closed, opening, open, closing
   var flip = null, pages = [], tocStarts = [];
 
@@ -98,14 +98,42 @@
   edges.className = 'book-edges';
   edges.setAttribute('aria-hidden', 'true');
   wrap.insertBefore(edges, wrap.firstChild);
+  function coverBox() { return G.portrait ? [0, G.pw] : [G.pw, 2 * G.pw]; }
+  function bookIsShut() { return state === 'away' || state === 'arriving' || state === 'closed' || state === 'lifting' || state === 'landing'; }
   function applyPose() {
-    var eL = G.portrait ? 0 : G.pw * (1 - openP);
-    edges.style.left = eL + 'px'; edges.style.width = (G.bw - eL) + 'px'; edges.style.height = G.ph + 'px';
-    // rotate around the centre of the cover when closed, of the spread when open
-    var ocx = (G.portrait ? G.pw / 2 : G.pw * 1.5) * (1 - openP) + (G.bw / 2) * openP;
+    var cb = coverBox();
+    var ocx = (cb[0] + cb[1]) / 2;
     wrap.style.transformOrigin = ocx + 'px ' + (G.ph / 2) + 'px';
-    wrap.style.transform = 'translate(' + pose.x.toFixed(2) + 'px,' + pose.y.toFixed(2) + 'px) rotate(' + pose.r.toFixed(3) + 'deg)';
+    wrap.style.transform = 'translate(' + pose.x.toFixed(2) + 'px,' + pose.y.toFixed(2) + 'px) rotate(' + pose.r.toFixed(3) + 'deg) scale(' + pose.k.toFixed(4) + ')';
+    placeEdges();
     dirty();
+  }
+  // the block of pages under whatever is lying open (or the cover when shut)
+  function placeEdges() {
+    var l, w;
+    if (bookIsShut()) { var cb = coverBox(); l = cb[0]; w = cb[1] - cb[0]; }
+    else {
+      var rs = visibleRects();
+      if (!rs.length) return;
+      var wr = wrap.getBoundingClientRect();
+      var minL = Infinity, maxR = -Infinity;
+      rs.forEach(function (r) { minL = Math.min(minL, r.left); maxR = Math.max(maxR, r.right); });
+      l = minL - wr.left; w = maxR - minL;
+    }
+    edges.style.left = l + 'px'; edges.style.width = w + 'px'; edges.style.height = G.ph + 'px';
+  }
+  // pages PageFlip is currently showing (the turning page included), in screen pixels
+  function visibleRects() {
+    var out = [];
+    if (!flip) return out;
+    var items = bookEl.querySelectorAll('.stf__item');
+    for (var n = 0; n < items.length; n++) {
+      var it = items[n];
+      if (it.style.display === 'none') continue;
+      var r = it.getBoundingClientRect();
+      if (r.width > 4 && r.height > 4) out.push(r);
+    }
+    return out;
   }
 
   // ---------- building the pages ----------
@@ -240,8 +268,7 @@
   function visualBlocks(p) {
     var list = [], innerW = G.pw - 80, maxH = G.ph * 0.6;
     p.slides.forEach(function (s) {
-      var pr = makePrint(s.src, s.alt, '', 0, 0, innerW, maxH);
-      // real ratio once loaded is unknown here: assume 3:2 landscape, the prints keep their own ratio
+      var pr = makePrint(s.src, s.alt, '', s.w, s.h, innerW, maxH);
       pr._break = true;
       list.push(pr);
       var t = h('h3'); t.textContent = s.title; list.push(t);
@@ -314,14 +341,20 @@
     flip = new PageFlip(bookEl, {
       width: G.pw, height: G.ph, size: 'fixed', autoSize: true,
       showCover: true, usePortrait: G.portrait, startPage: startPage || 0,
-      drawShadow: true, maxShadowOpacity: 0.45, flippingTime: reduceMotion ? 300 : 900,
-      mobileScrollSupport: false, showPageCorners: true, disableFlipByClick: false, clickEventForward: true
+      drawShadow: true, maxShadowOpacity: 0.28, flippingTime: reduceMotion ? 300 : 900,
+      mobileScrollSupport: false, showPageCorners: true, disableFlipByClick: true, clickEventForward: false
     });
     flip.loadFromHTML(pages);
     flip.on('flip', onFlip);
     flip.on('changeState', function () { dirty(); });
-    // clicks inside the pages: contents entries and prints
+    // clicks inside the pages: contents entries and prints. Pressing on them must not start a page
+    // turn, so the press is stopped before the page-turn code sees it.
     bookEl.addEventListener('click', onBookClick);
+    ['mousedown', 'touchstart', 'pointerdown'].forEach(function (ev) {
+      bookEl.addEventListener(ev, function (e) {
+        if (e.target.closest && e.target.closest('.print, .toc-btn')) e.stopPropagation();
+      }, { capture: true, passive: true });
+    });
     updateControls();
   }
 
@@ -338,7 +371,8 @@
   var easeOut = function (t) { return 1 - Math.pow(1 - t, 3); };
   var easeInOut = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
 
-  function restClosed() { return { x: G.closedDx + G.pw * 0.03, y: G.ph * 0.02, r: -3.2 }; }
+  function restClosed() { return { x: G.closedDx + G.pw * 0.03, y: G.ph * 0.04, r: -3.2, k: CLOSED_SCALE }; }
+  var HELD = 0.3;   // how far the open book is lifted towards the camera (drives its shadow)
 
   function arrive() {
     state = 'arriving';
@@ -364,23 +398,38 @@
 
   function openBook(toPage) {
     if (state !== 'closed') return;
-    state = 'opening';
+    state = 'lifting';
     hint.classList.remove('is-on');
     catcher.hidden = true;
-    var from = { x: pose.x, y: pose.y, r: pose.r };
+    var from = { x: pose.x, y: pose.y, r: pose.r, k: pose.k, h: pose.h };
     var flipT = reduceMotion ? 300 : 900;
-    tween(780, function (t) {
+    // 1. the book comes up off the counter, straightens and grows towards the camera
+    tween(760, function (t) {
       var e = easeInOut(t);
-      pose.x = from.x * (1 - e); pose.y = from.y * (1 - e); pose.r = from.r * (1 - e);
-      pose.h = Math.sin(t * Math.PI) * 0.12;
+      pose.x = from.x + (G.closedDx - from.x) * e; pose.y = from.y * (1 - e); pose.r = from.r * (1 - e);
+      pose.k = from.k + (1 - from.k) * e; pose.h = from.h + (HELD - from.h) * e;
       applyPose();
-    });
-    setTimeout(function () {
+    }, function () {
+      // 2. the cover opens and the spread slides to the middle
+      state = 'opening';
       if (typeof toPage === 'number' && toPage > 1) flip.flip(toPage); else flip.flipNext();
-      tween(flipT, function (t) { openP = Math.min(1, Math.pow(t, 0.55) * 1.05); applyPose(); }, function () {
-        openP = 1; state = 'open'; controls.classList.add('is-on'); updateControls(); applyPose();
+      var x0 = pose.x;
+      tween(flipT, function (t) { pose.x = x0 * (1 - easeInOut(t)); applyPose(); }, function () {
+        pose.x = 0; state = 'open'; controls.classList.add('is-on'); updateControls(); applyPose();
       });
-    }, 160);
+    });
+  }
+
+  function settleShut() {
+    // the shut book goes back down onto the counter, smaller, at a slight angle
+    state = 'landing';
+    var end = restClosed(), from = { x: pose.x, y: pose.y, r: pose.r, k: pose.k, h: pose.h };
+    tween(760, function (t) {
+      var e = easeInOut(t);
+      pose.x = from.x + (end.x - from.x) * e; pose.y = from.y + (end.y - from.y) * e; pose.r = from.r + (end.r - from.r) * e;
+      pose.k = from.k + (end.k - from.k) * e; pose.h = from.h * (1 - e);
+      applyPose();
+    }, function () { state = 'closed'; catcher.hidden = false; hint.classList.add('is-on'); });
   }
 
   function closeBook() {
@@ -389,15 +438,7 @@
     controls.classList.remove('is-on');
     var flipT = reduceMotion ? 300 : 900;
     flip.flip(0);
-    tween(flipT, function (t) { openP = 1 - easeInOut(t); applyPose(); }, function () {
-      openP = 0;
-      var end = restClosed();
-      tween(700, function (t) {
-        var e = easeInOut(t);
-        pose.x = end.x * e; pose.y = end.y * e; pose.r = end.r * e;
-        applyPose();
-      }, function () { state = 'closed'; catcher.hidden = false; hint.classList.add('is-on'); });
-    });
+    tween(flipT, function (t) { pose.x = G.closedDx * easeInOut(t); applyPose(); }, settleShut);
   }
 
   function onFlip(e) {
@@ -407,12 +448,8 @@
       // the reader closed the cover by hand
       state = 'closing';
       controls.classList.remove('is-on');
-      var flipT = reduceMotion ? 300 : 900;
-      tween(flipT * 0.6, function (t) { openP = 1 - t; applyPose(); }, function () {
-        openP = 0; var end = restClosed();
-        tween(700, function (t) { var k = easeInOut(t); pose.x = end.x * k; pose.y = end.y * k; pose.r = end.r * k; applyPose(); },
-          function () { state = 'closed'; catcher.hidden = false; hint.classList.add('is-on'); });
-      });
+      var x0 = pose.x;
+      tween(420, function (t) { pose.x = x0 + (G.closedDx - x0) * easeInOut(t); applyPose(); }, settleShut);
     }
   }
 
@@ -491,21 +528,19 @@
   var needs = false;
   function dirty() { if (!needs) { needs = true; requestAnimationFrame(draw); } }
 
-  function quadOfBook() {
-    if (!G || state === 'away') return null;
-    // footprint: the cover (closed) widening to the spread as it opens
-    var x0, x1;
-    if (G.portrait) { x0 = 0; x1 = G.pw; }
-    else { x0 = G.pw * (1 - openP); x1 = G.pw * 2; }
-    var pts = [[x0, 0], [x1, 0], [x1, G.ph], [x0, G.ph]];
-    var ocx = (G.portrait ? G.pw / 2 : G.pw * 1.5) * (1 - openP) + (G.bw / 2) * openP, ocy = G.ph / 2;
-    var a = pose.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-    return pts.map(function (p) {
+  function quadsOfBook() {
+    if (!G || state === 'away') return [];
+    if (!bookIsShut()) {
+      // open: light exactly the pages that are lying there (and the one turning)
+      return visibleRects().map(function (r) { return [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]]; });
+    }
+    var cb = coverBox(), ocx = (cb[0] + cb[1]) / 2, ocy = G.ph / 2;
+    var a = pose.r * Math.PI / 180, c = Math.cos(a) * pose.k, sn = Math.sin(a) * pose.k;
+    return [[[cb[0], 0], [cb[1], 0], [cb[1], G.ph], [cb[0], G.ph]].map(function (p) {
       var dx = p[0] - ocx, dy = p[1] - ocy;
-      return [G.left + ocx + pose.x + dx * c - dy * s, G.top + ocy + pose.y + dx * s + dy * c];
-    });
-  }
-  function quadOfLoose() {
+      return [G.left + ocx + pose.x + dx * c - dy * sn, G.top + ocy + pose.y + dx * sn + dy * c];
+    })];
+  }  function quadOfLoose() {
     if (!loose) return null;
     var W = loose.W * loose.s, H = loose.H * loose.s, a = loose.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     return [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]].map(function (p) {
@@ -561,23 +596,26 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!img) return;
-    quads.forEach(function (q) {
-      ctx.save(); path(ctx, q, 0, 0); ctx.clip();
-      if (base) { ctx.fillStyle = base; ctx.fill(); }
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(img, G.ox, G.oy, G.s, G.s);
-      ctx.restore();
-    });
+    if (!quads.length) return;
+    // one clip for all the lit areas, so overlapping pages are not lit twice
+    ctx.save();
+    ctx.beginPath();
+    quads.forEach(function (q) { q.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath(); });
+    ctx.clip('nonzero');
+    if (base) { ctx.fillStyle = base; ctx.fillRect(0, 0, G.vw, G.vh); }
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, G.ox, G.oy, G.s, G.s);
+    ctx.restore();
   }
 
   function draw() {
     needs = false;
     if (!G) return;
-    var bq = quadOfBook(), lq = quadOfLoose();
-    drawShadow(cvShadow, bq ? [{ q: bq, h: pose.h }] : []);
+    if (!bookIsShut()) placeEdges();
+    var bqs = quadsOfBook(), lq = quadOfLoose();
+    drawShadow(cvShadow, bqs.map(function (q) { return { q: q, h: pose.h }; }));
     drawShadow(cvPShadow, lq ? [{ q: lq, h: loose.h }] : []);
-    var lit = [];
-    if (bq) lit.push(bq);
+    var lit = bqs.slice();
     if (lq) lit.push(lq);
     // shade: keep the text readable in the shadow bands (the shade is lifted to about 70%)
     drawLightOn(cvLight, lit, IMG.light, 0.74, '#ffffff');
@@ -606,8 +644,7 @@
       var oldPortrait = G.portrait;
       layout();
       initFlip(state === 'open' ? was : 0);
-      if (state === 'closed' || state === 'arriving') { var e = restClosed(); pose.x = e.x; pose.y = e.y; pose.r = e.r; }
-      if (oldPortrait !== G.portrait && state !== 'open') openP = 0;
+      if (state === 'closed' || state === 'arriving') { var e = restClosed(); pose.x = e.x; pose.y = e.y; pose.r = e.r; pose.k = e.k; }
       applyPose();
     }, 180);
   });
@@ -625,7 +662,7 @@
     else { counter.addEventListener('load', reveal, { once: true }); counter.addEventListener('error', reveal, { once: true }); }
     initFlip(0);
     var e = restClosed();
-    pose = { x: e.x, y: -(G.top + G.ph * 1.2), r: 21, h: 1 };
+    pose = { x: e.x, y: -(G.top + G.ph * 1.2), r: 21, h: 1, k: e.k };
     applyPose();
     // give the counter a moment, then slide the book in
     var go = function () { setTimeout(arrive, 450); };
