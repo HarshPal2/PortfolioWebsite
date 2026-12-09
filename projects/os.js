@@ -109,7 +109,7 @@
       '<p class="ab-kicker">Case study · Medical UX/UI · 2026</p><h1>GluSight</h1>' +
       '<p class="ab-lead">What if your glucose monitor could tell you what happens next?</p>' +
       '<img src="' + R + 'glusight-ref-01-hero-phone.webp" alt="GluSight concept: the current reading with a prediction graph on a phone">' +
-      '<p class="ab-note">GluSight is an independent design concept. It has not been clinically validated or tested with users.</p>' },
+      '<p class="ab-note">GluSight is an independent design concept.</p>' },
     { name: 'The idea', html:
       '<p class="ab-kicker">02 · Introducing GluSight</p><h2>The idea</h2>' +
       '<p>Instead of focusing only on the current reading, GluSight explores how a possible future glucose trend could help people anticipate changes and better understand their glucose information.</p>' +
@@ -131,14 +131,12 @@
       '<figure><img src="' + R + 'glusight-screen-settings.webp" alt="Settings screen with health setup and alert controls"><figcaption>Settings</figcaption></figure></div>' },
     { name: 'Research', html:
       '<p class="ab-kicker">04 · Research & insights</p><h2>Type 1, Type 2 and Prediabetes</h2>' +
-      '<p>Three consenting, anonymised interviews. A very small sample that shaped my thinking but does not validate the concept.</p>' +
+      '<p>Three consenting, anonymised interviews.</p>' +
       '<ol class="ab-list"><li>Highs cause stress, and worrying seems to make it worse.</li><li>Lows cause panic, especially outdoors.</li>' +
       '<li>Night checking varies.</li><li>Re-checking to see the direction.</li><li>Distrust of accuracy.</li></ol>' },
-    { name: 'Next steps', html:
-      '<p class="ab-kicker">05 · Future plans & reflection</p><h2>What comes next</h2>' +
-      '<ol class="ab-list"><li>Testing whether people understand the predictions.</li><li>Communicating uncertainty.</li><li>Understanding context.</li>' +
-      '<li>Evaluating the experience with usability research.</li><li>Recognising the limitations of predictions.</li></ol>' +
-      '<p>The next step is to understand whether people can interpret these predictions clearly, trust them appropriately, and find them useful in everyday life.</p>' +
+    { name: 'Reflection', html:
+      '<p class="ab-kicker">05 · Reflection</p><h2>Looking beyond monitoring</h2>' +
+      '<p>GluSight began with a question about what glucose monitoring could offer beyond the present reading. The concept explores how communicating possible future trends might help people make sense of their glucose information.</p>' +
       '<button type="button" class="ab-cta" data-fos-action="kitchen">Read the full case study in the Kitchen &rarr;</button>' }
   ];
 
@@ -825,7 +823,7 @@
     });
     picker.addEventListener('change', function () { go(+picker.value); });
     el('div', 'fos-art-panelhead', panel, 'Properties');
-    el('p', 'fos-art-prop', panel, 'Concept · not clinically validated');
+    el('p', 'fos-art-prop', panel, 'Design concept');
     var kb = el('button', 'fos-art-kitchen', panel, 'Open full case study'); kb.type = 'button';
     kb.addEventListener('click', toKitchen);
     var status = el('div', 'fos-art-status', b);
