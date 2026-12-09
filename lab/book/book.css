@@ -1,0 +1,167 @@
+/* Case Study Book: prototype. The counter has no dark film; the book and prints catch the
+   jaali light through two canvases drawn over them (see book.js, drawLight). */
+:root {
+  --paper: #f5efe3;
+  --paper-edge: #e8dfcd;
+  --ink: #2a231d;
+  --ink-soft: #4a4038;
+  --accent: #c8540a;
+  --cloth: #34433a;
+  --cloth-dark: #263129;
+  --foil: #eadcc0;
+  --page-w: 420px;
+  --page-h: 580px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1410; color: var(--ink); }
+body { font-family: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; }
+
+/* ---------- counter ---------- */
+.scene { position: fixed; inset: 0; overflow: hidden; }
+.square { position: absolute; }
+.square img { position: absolute; display: block; user-select: none; -webkit-user-drag: none; }
+.counter { left: 0; top: 0; width: 100%; height: 100%; }
+
+.fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fx-shadow { z-index: 1; }
+.fx-light { z-index: 3; mix-blend-mode: multiply; }
+.fx-glow { z-index: 3; mix-blend-mode: screen; }
+
+/* ---------- book ---------- */
+.stage { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.book-wrap { position: absolute; pointer-events: auto; will-change: transform; }
+.book { width: 100%; height: 100%; position: relative; z-index: 1; }
+/* the block of pages showing under the cover / spread edges */
+.book-edges { position: absolute; top: 0; z-index: 0; border-radius: 2px;
+  box-shadow: 1px 2px 0 #efe7d6, 2px 3px 0 #e3d9c5, 3px 4px 0 #efe7d6, 4px 5px 0 #d9cdb6, 5px 6px 0 #cbbfa7; }
+.book-catch {
+  position: absolute; z-index: 2; border: 0; padding: 0; margin: 0; background: transparent; cursor: pointer;
+  border-radius: 4px;
+}
+.book-catch[hidden] { display: none; }
+.book-catch:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; }
+
+.page {
+  background-color: var(--paper);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.33 0 0 0 0 0.25 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  overflow: hidden;
+}
+/* gutter: a little shade where the page curves into the spine */
+.page.--left::after, .page.--right::after { content: ''; position: absolute; top: 0; bottom: 0; width: 34px; pointer-events: none; }
+.page.--left::after { right: 0; background: linear-gradient(to left, rgba(60, 45, 30, .16), rgba(60, 45, 30, 0)); }
+.page.--right::after { left: 0; background: linear-gradient(to right, rgba(60, 45, 30, .18), rgba(60, 45, 30, 0)); }
+
+.page-inner { position: absolute; inset: 0; padding: 38px 40px 46px; display: flex; flex-direction: column; overflow: hidden; }
+.page-num { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; font-family: 'GFS Didot', Georgia, serif; font-size: 16px; color: var(--ink-soft); }
+.page-run { position: absolute; top: 14px; left: 40px; right: 40px; font-size: 16px; letter-spacing: .04em; color: #8a7d70; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'GFS Didot', Georgia, serif; }
+
+/* type on the page: 16px minimum everywhere */
+.page h2, .page h3, .page h4 { font-family: 'GFS Didot', Georgia, serif; font-weight: 400; color: var(--ink); margin: 0; text-wrap: balance; }
+.page .title { font-size: 32px; line-height: 1.15; margin: 4px 0 14px; }
+.page .sec { font-size: 28px; line-height: 1.2; margin: 2px 0 12px; }
+.page h3 { font-size: 22px; line-height: 1.25; margin: 14px 0 6px; }
+.page h4 { font-size: 19px; line-height: 1.3; margin: 12px 0 4px; }
+.page p, .page li, .page blockquote { font-size: 16px; line-height: 1.55; margin: 0 0 10px; color: var(--ink); }
+.page .lead { font-size: 18px; line-height: 1.5; }
+.page .kicker { font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 8px 0 4px; font-weight: 500; }
+.page .small { color: var(--ink-soft); }
+.page ul { margin: 0 0 6px; padding-left: 20px; }
+.page blockquote { margin: 6px 0 12px; padding-left: 14px; border-left: 2px solid rgba(200, 84, 10, .55); font-style: italic; color: var(--ink-soft); }
+.page .rule { width: 46px; height: 2px; background: var(--accent); margin: 2px 0 14px; }
+
+/* photographic prints tucked into the pages */
+.print {
+  position: relative; align-self: center; margin: 10px auto 14px; padding: 9px 9px 0; background: #fbfaf6;
+  box-shadow: 0 1px 1px rgba(40, 28, 16, .18), 0 6px 14px -6px rgba(40, 28, 16, .45);
+  transform: rotate(var(--tilt, -1deg)); cursor: zoom-in; border: 0; display: block; max-width: 100%;
+}
+.print img { display: block; width: 100%; height: auto; background: #ddd; }
+.print figcaption, .print .cap { font-family: 'Caveat', 'Segoe Print', cursive; font-size: 21px; line-height: 1.15; color: #3c3530; padding: 7px 4px 10px; text-align: left; }
+.print::before { /* photo corner tape */
+  content: ''; position: absolute; top: -9px; left: 50%; width: 70px; height: 20px; margin-left: -35px;
+  background: rgba(236, 226, 200, .78); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); transform: rotate(calc(var(--tilt, -1deg) * -2));
+}
+.print:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+/* contents */
+.toc-list { list-style: none; padding: 0; margin: 12px 0 0; }
+.toc-list li { margin: 0; border-bottom: 1px solid rgba(42, 35, 29, .14); }
+.toc-btn {
+  width: 100%; display: flex; align-items: baseline; gap: 10px; padding: 13px 2px; background: none; border: 0; cursor: pointer;
+  text-align: left; color: var(--ink); font-family: 'GFS Didot', Georgia, serif; font-size: 22px;
+}
+.toc-btn .dots { flex: 1; border-bottom: 1px dotted rgba(42, 35, 29, .35); transform: translateY(-5px); }
+.toc-btn .pg { font-size: 18px; color: var(--ink-soft); }
+.toc-btn small { display: block; font-family: 'Montserrat', sans-serif; font-size: 16px; color: var(--ink-soft); margin-top: 2px; }
+.toc-btn:hover .t, .toc-btn:focus-visible .t { color: var(--accent); }
+.toc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ex-libris { margin: auto; text-align: center; color: var(--ink-soft); }
+.ex-libris svg { width: 64px; height: auto; color: var(--ink); opacity: .85; }
+.ex-libris p { font-family: 'GFS Didot', Georgia, serif; font-size: 20px; margin: 14px 0 4px; color: var(--ink); }
+.ex-libris span { font-size: 16px; }
+
+.opener { margin-top: auto; margin-bottom: auto; }
+.opener .meta { font-size: 16px; color: var(--ink-soft); margin: 0 0 18px; }
+
+/* hard covers: cloth over board, foil lettering */
+.page.cover {
+  background-color: var(--cloth);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .05) 0 1px, transparent 1px 3px);
+  color: var(--foil);
+}
+.page.cover::after { display: none; }
+.cover .page-inner { align-items: center; justify-content: center; text-align: center; padding: 48px; }
+.cover-frame { position: absolute; inset: 22px; border: 1px solid rgba(234, 220, 192, .38); pointer-events: none; }
+.cover svg { width: 58px; height: auto; color: var(--foil); opacity: .92; margin-bottom: 26px; }
+.cover h1 { font-family: 'GFS Didot', Georgia, serif; font-weight: 400; font-size: 40px; line-height: 1.1; margin: 0 0 12px; letter-spacing: .02em; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+.cover .by { font-size: 16px; letter-spacing: .2em; text-transform: uppercase; opacity: .85; }
+.cover .rule { width: 40px; height: 1px; background: var(--foil); opacity: .6; margin: 18px auto; }
+.page.cover.back .page-inner { justify-content: flex-end; }
+.page.cover.back svg { width: 34px; margin: 0 0 6px; opacity: .6; }
+
+/* the print taken out of the book onto the counter */
+.print-layer { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+.print-layer.is-on { pointer-events: auto; cursor: zoom-out; }
+.loose-print { position: absolute; left: 0; top: 0; padding: 12px 12px 0; background: #fbfaf6; transform-origin: 50% 50%; will-change: transform; }
+.loose-print img { display: block; width: 100%; height: auto; }
+.loose-print .cap { font-family: 'Caveat', 'Segoe Print', cursive; font-size: 24px; line-height: 1.15; color: #3c3530; padding: 9px 4px 12px; }
+
+/* ---------- UI on the counter ---------- */
+.hint, .controls, .back { z-index: 5; }
+.hint {
+  position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 10px);
+  margin: 0; padding: 10px 18px; border-radius: 999px; background: rgba(24, 18, 14, .62); color: #f6efe4;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-size: 16px; white-space: nowrap; opacity: 0; transition: opacity .4s ease, transform .4s ease; pointer-events: none;
+}
+.hint.is-on { opacity: 1; transform: translate(-50%, 0); }
+.controls {
+  position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 12px);
+  display: flex; gap: 8px; padding: 6px; border-radius: 999px; background: rgba(24, 18, 14, .62);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity .4s ease, transform .4s ease;
+}
+.controls.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+@media (max-width: 420px) { .ctl { padding: 0 9px; } .controls { gap: 2px; } }
+.ctl { min-width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: #f6efe4; font-size: 26px; line-height: 1; cursor: pointer; padding: 0 12px; }
+.ctl-text { font-size: 16px; white-space: nowrap; }
+.ctl:hover { background: rgba(255, 255, 255, .12); }
+.ctl:focus-visible { outline: 2px solid #ffb27a; outline-offset: 1px; }
+.ctl:disabled { opacity: .35; cursor: default; }
+.back {
+  position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: calc(16px + env(safe-area-inset-left, 0px));
+  padding: 10px 16px; border-radius: 999px; background: rgba(24, 18, 14, .58); color: #f6efe4; text-decoration: none; font-size: 16px;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.back:focus-visible { outline: 2px solid #ffb27a; outline-offset: 2px; }
+
+/* hidden measuring page used to flow the text into pages */
+.measure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hint, .controls { transition: none; }
+}

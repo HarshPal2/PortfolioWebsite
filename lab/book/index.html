@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Case Study Book (prototype)</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=GFS+Didot&family=Montserrat:wght@400;500;600&family=Caveat:wght@500&display=swap">
+  <link rel="preload" as="image" href="img/counter.avif" type="image/avif">
+  <link rel="stylesheet" href="book.css">
+</head>
+<body>
+  <div class="scene" id="scene" aria-hidden="true">
+    <div class="square" id="square">
+      <img class="counter" src="img/counter.avif" alt="" decoding="async">
+      <img class="obj" src="../../Media/KitchenTable/kitchen_cups.webp" alt="" style="left:0.833%;top:40.365%;width:25.417%;height:16.406%">
+      <img class="obj" src="../../Media/KitchenTable/kitchen_jar1.webp" alt="" style="left:74.688%;top:25.521%;width:15.417%;height:8.75%">
+      <img class="obj" src="../../Media/KitchenTable/kitchen_jar2.webp" alt="" style="left:70.833%;top:33.646%;width:19.271%;height:12.812%">
+      <img class="obj" src="../../Media/KitchenTable/kitchen_jar3.webp" alt="" style="left:80.938%;top:44.844%;width:8.385%;height:7.812%">
+    </div>
+  </div>
+
+  <!-- Soft shadows the book and prints cast on the counter (only where the sun falls) -->
+  <canvas class="fx fx-shadow" id="fx-shadow" aria-hidden="true"></canvas>
+
+  <main class="stage" id="stage" aria-label="Case studies">
+    <div class="book-wrap" id="book-wrap">
+      <div class="book" id="book"></div>
+      <button type="button" class="book-catch" id="book-catch" aria-label="Open the book of case studies"></button>
+    </div>
+  </main>
+
+  <!-- The jaali light falling on the book and prints: shade (multiply) and a warm glow (screen) -->
+  <canvas class="fx fx-light" id="fx-light" aria-hidden="true"></canvas>
+  <canvas class="fx fx-glow" id="fx-glow" aria-hidden="true"></canvas>
+
+  <div class="print-layer" id="print-layer"></div>
+
+  <p class="hint" id="hint" role="status">Tap the book to open it</p>
+
+  <nav class="controls" id="controls" aria-label="Book controls">
+    <button type="button" class="ctl" id="ctl-prev" aria-label="Previous page">&#8249;</button>
+    <button type="button" class="ctl ctl-text" id="ctl-contents">Contents</button>
+    <button type="button" class="ctl ctl-text" id="ctl-close">Close book</button>
+    <button type="button" class="ctl" id="ctl-next" aria-label="Next page">&#8250;</button>
+  </nav>
+
+  <a class="back" href="../../#blog">&#8592; Back to the kitchen</a>
+
+  <script src="vendor/page-flip.browser.js"></script>
+  <script src="content.js"></script>
+  <script src="book.js"></script>
+</body>
+</html>

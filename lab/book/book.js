@@ -1,0 +1,641 @@
+/* Case Study Book: prototype.
+   - The book slides in from the top edge onto the counter (like the reference: it turns a little
+     while it travels and settles at a slight angle).
+   - Tap it to open: contents page to pick a case study, then turn pages (drag a corner, tap a page
+     edge, use the arrow buttons or the arrow keys).
+   - Photographic prints sit inside the pages; tap one to take it out onto the counter, tap again
+     to put it back.
+   - Light: the jaali pattern of the counter render is drawn over the book and the prints (multiply,
+     plus a warm glow), and they cast soft shadows only where the sun reaches the marble. */
+(function () {
+  'use strict';
+
+  var C = window.BOOK_CONTENT;
+  var PageFlip = window.St && window.St.PageFlip;
+  if (!C || !PageFlip) return;
+
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MARBLE = { l: 0, t: 22.9, r: 89.9, b: 77.0 };     // % of the square counter render
+  var MARK = '<svg viewBox="0 0 401.96 417.49" aria-hidden="true"><g fill="currentColor"><circle cx="324.34" cy="52.16" r="50.5"/><path d="M0,417.49V129.46C0,81.8,25.75,40.17,64.09,17.68,83.27,6.46,105.62,0,129.46,0s46.19,6.46,65.37,17.71c38.34,22.48,64.06,64.09,64.06,111.75v125.89c0,5.26,4.28,9.54,9.54,9.54h25.89c5.26,0,9.54,4.28,9.54,9.54v24.52c0,5.26,4.28,9.54,9.54,9.54h35.42c5.26,0,9.54,4.28,9.54,9.54v24.52c0,5.26,4.28,9.54,9.54,9.54h24.52c5.26,0,9.54,4.28,9.54,9.54v55.86h-34.07v-43.6c0-5.26-4.28-9.54-9.54-9.54h-24.52c-5.26,0-9.54-4.28-9.54-9.54v-25.89c0-5.26-4.28-9.54-9.54-9.54l-33.84-.21c-5.26,0-9.54-4.28-9.54-9.54v-23.16c0-5.26-4.28-9.54-9.54-9.54l-56.07.21v140.33h-10.93V130.58c.03-.35.03-.74.03-1.12s0-.74-.03-1.12c-.57-35.62-29.65-64.28-65.37-64.28s-64.8,28.67-65.37,64.28c-.03.38-.03.74-.03,1.12s0,.76.03,1.12v286.91"/></g></svg>';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var square = $('square'), wrap = $('book-wrap'), bookEl = $('book'), catcher = $('book-catch');
+  var hint = $('hint'), controls = $('controls'), printLayer = $('print-layer');
+  var cvShadow = $('fx-shadow'), cvLight = $('fx-light'), cvGlow = $('fx-glow');
+  var cvPShadow = document.createElement('canvas');
+  cvPShadow.className = 'fx fx-pshadow';
+  cvPShadow.setAttribute('aria-hidden', 'true');
+  printLayer.parentNode.insertBefore(cvPShadow, printLayer);
+
+  // z-order: counter, book shadows, book, print shadows, loose prints, light, UI
+  cvShadow.style.zIndex = 1; $('stage').style.zIndex = 2; cvPShadow.style.zIndex = 3;
+  printLayer.style.zIndex = 4; cvLight.style.zIndex = 5; cvGlow.style.zIndex = 5;
+
+  // ---------- images used for the light ----------
+  var IMG = {};
+  var toLoad = { light: 'img/lightmap.webp', glow: 'img/glow.webp', alpha: 'img/litalpha.webp' };
+  Object.keys(toLoad).forEach(function (k) {
+    var im = new Image(); im.decoding = 'async'; im.src = toLoad[k];
+    im.onload = function () { IMG[k] = im; dirty(); };
+    IMG[k + '_el'] = im;
+  });
+
+  // ---------- geometry ----------
+  var G = null;                          // layout
+  var pose = { x: 0, y: 0, r: 0, h: 0 };  // book-wrap offset from its open position, rotation, lift (0 = on the counter)
+  var openP = 0;                         // 0 closed (cover only) .. 1 open spread, for the light footprint
+  var state = 'away';                    // away, arriving, closed, opening, open, closing
+  var flip = null, pages = [], tocStarts = [];
+
+  function layout() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var portraitView = vw < 760 || vw < vh * 0.95;
+    var s = Math.max(vw, vh), ox = (vw - s) / 2, oy = (vh - s) / 2;
+    if (portraitView) {
+      // zoom in so the marble covers the whole screen, centred a little left of the marble's middle
+      s = Math.max(vw, vh / 0.5);
+      ox = vw / 2 - s * 0.42; oy = vh / 2 - s * ((MARBLE.t + MARBLE.b) / 200);
+    }
+    square.style.width = s + 'px'; square.style.height = s + 'px';
+    square.style.left = ox + 'px'; square.style.top = oy + 'px';
+    var X = function (p) { return ox + s * p / 100; }, Y = function (p) { return oy + s * p / 100; };
+    var portrait = vw < 760 || vw < vh * 0.95;
+    var ratio = 0.72, pw, ph, cx, cy;
+    if (portrait) {
+      pw = Math.min(vw - 28, (vh - 170) * ratio, 460);
+      ph = pw / ratio;
+      cx = vw / 2; cy = Math.max(70 + ph / 2, (vh - 84) / 2 + 20);
+    } else {
+      // between the glasses (left) and the jars (right), on the marble, above the controls
+      var aL = Math.max(16, X(13.5)), aR = Math.min(vw - 16, X(71.5));
+      var aT = Math.max(66, Y(MARBLE.t) + 14), aB = Math.min(vh - 82, Y(MARBLE.b) - 14);
+      ph = Math.min(aB - aT, (aR - aL) / 2 / ratio, 720);
+      pw = ph * ratio;
+      if (pw < 340) { aL = 16; aR = vw - 16; ph = Math.min(aB - aT, (aR - aL) / 2 / ratio, 720); pw = ph * ratio; }
+      cx = (aL + aR) / 2; cy = (aT + aB) / 2;
+    }
+    pw = Math.floor(pw); ph = Math.floor(ph);
+    var bw = portrait ? pw : pw * 2;
+    G = { vw: vw, vh: vh, s: s, ox: ox, oy: oy, portrait: portrait, pw: pw, ph: ph, bw: bw,
+          left: Math.round(cx - bw / 2), top: Math.round(cy - ph / 2),
+          // closed: only the cover shows (right half in a spread), moved so the cover is centred
+          closedDx: portrait ? 0 : -pw / 2 };
+    wrap.style.left = G.left + 'px'; wrap.style.top = G.top + 'px';
+    wrap.style.width = bw + 'px'; wrap.style.height = ph + 'px';
+    document.documentElement.style.setProperty('--page-w', pw + 'px');
+    document.documentElement.style.setProperty('--page-h', ph + 'px');
+    [cvShadow, cvLight, cvGlow, cvPShadow].forEach(function (c) {
+      var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      c.width = Math.round(vw * dpr); c.height = Math.round(vh * dpr); c._dpr = dpr;
+    });
+    // the click area of the closed book is the cover
+    var cl = portrait ? 0 : pw;
+    catcher.style.left = cl + 'px'; catcher.style.top = '0px';
+    catcher.style.width = pw + 'px'; catcher.style.height = ph + 'px';
+  }
+
+  var edges = document.createElement('div');
+  edges.className = 'book-edges';
+  edges.setAttribute('aria-hidden', 'true');
+  wrap.insertBefore(edges, wrap.firstChild);
+  function applyPose() {
+    var eL = G.portrait ? 0 : G.pw * (1 - openP);
+    edges.style.left = eL + 'px'; edges.style.width = (G.bw - eL) + 'px'; edges.style.height = G.ph + 'px';
+    // rotate around the centre of the cover when closed, of the spread when open
+    var ocx = (G.portrait ? G.pw / 2 : G.pw * 1.5) * (1 - openP) + (G.bw / 2) * openP;
+    wrap.style.transformOrigin = ocx + 'px ' + (G.ph / 2) + 'px';
+    wrap.style.transform = 'translate(' + pose.x.toFixed(2) + 'px,' + pose.y.toFixed(2) + 'px) rotate(' + pose.r.toFixed(3) + 'deg)';
+    dirty();
+  }
+
+  // ---------- building the pages ----------
+  function h(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var tiltSeq = [-1.6, 1.2, -0.7, 1.8, -1.1, 0.6];
+  var tiltI = 0;
+
+  function makePrint(src, alt, cap, w, hgt, maxW, maxH) {
+    var b = h('button', 'print');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Take out the print' + (cap ? ': ' + cap : (alt ? ': ' + alt : '')));
+    b.style.setProperty('--tilt', tiltSeq[tiltI++ % tiltSeq.length] + 'deg');
+    var r = (w && hgt) ? w / hgt : 1.4;
+    var iw = Math.min(maxW - 18, (maxH - (cap ? 44 : 9) - 9) * r);
+    iw = Math.max(120, Math.floor(iw));
+    var im = h('img');
+    im.src = src; im.alt = alt || ''; im.decoding = 'async';
+    im.width = iw; im.height = Math.round(iw / r);
+    im.style.width = iw + 'px'; im.style.height = Math.round(iw / r) + 'px';
+    b.style.width = (iw + 18) + 'px';
+    b.appendChild(im);
+    if (cap) { var c = h('span', 'cap'); c.textContent = cap; b.appendChild(c); }
+    b._data = { src: src, alt: alt, cap: cap, r: r };
+    return b;
+  }
+
+  // Flow a list of block elements into pages of the current size.
+  function flow(blocks, run) {
+    var meas = h('div', 'measure');
+    var pg = h('div', 'page');
+    pg.style.position = 'relative';
+    pg.style.width = G.pw + 'px'; pg.style.height = G.ph + 'px';
+    var inner = h('div', 'page-inner');
+    pg.appendChild(inner); meas.appendChild(pg); document.body.appendChild(meas);
+    var out = [], cur = [];
+    // overflow = any block reaching into the bottom margin (where the page number sits)
+    function over() {
+      var limit = inner.clientHeight - 46, k = inner.children, last = 0;
+      for (var i = 0; i < k.length; i++) last = Math.max(last, k[i].offsetTop + k[i].offsetHeight);
+      return last > limit;
+    }
+    function push() {
+      // never end a page on a heading or a label
+      var carry = [];
+      while (cur.length > 1 && /^(H2|H3|H4)$/.test(cur[cur.length - 1].tagName) || (cur.length > 1 && cur[cur.length - 1].classList && cur[cur.length - 1].classList.contains('kicker'))) {
+        carry.unshift(cur.pop());
+      }
+      out.push(cur); cur = [];
+      inner.innerHTML = '';
+      carry.forEach(function (n) { inner.appendChild(n); cur.push(n); });
+    }
+    blocks.forEach(function (node) {
+      if (node._break && cur.length) push();
+      inner.appendChild(node);
+      if (!over()) { cur.push(node); return; }
+      inner.removeChild(node);
+      var splittable = /^(P|BLOCKQUOTE)$/.test(node.tagName) && !node.classList.contains('kicker');
+      if (splittable) {
+        var words = node.textContent.split(/\s+/), lo = 0, hi = words.length;
+        var trial = node.cloneNode(false);
+        inner.appendChild(trial);
+        while (lo < hi) { var mid = Math.ceil((lo + hi) / 2); trial.textContent = words.slice(0, mid).join(' '); if (over()) hi = mid - 1; else lo = mid; }
+        inner.removeChild(trial);
+        if (lo >= 4 && words.length - lo < 3) lo = Math.max(4, words.length - 3);   // no one- or two-word widows
+        if (lo >= 4 && words.length - lo >= 1) {
+          var a = node.cloneNode(false); a.textContent = words.slice(0, lo).join(' ');
+          inner.appendChild(a); cur.push(a);
+          push();
+          var rest = node.cloneNode(false); rest.textContent = words.slice(lo).join(' ');
+          rest.classList.add('cont');
+          inner.appendChild(rest); cur.push(rest);
+          return;
+        }
+      }
+      // a print may shrink a little to use the space left on the page
+      if (node.classList && node.classList.contains('print') && cur.length) {
+        var used = 0;
+        cur.forEach(function (n) { used = Math.max(used, n.offsetTop + n.offsetHeight); });
+        var img = node.querySelector('img');
+        var free = inner.clientHeight - 46 - used - 28 - (node.querySelector('.cap') ? 44 : 9);
+        var ih = parseFloat(img.style.height), iw = parseFloat(img.style.width);
+        if (free >= Math.max(140, ih * 0.5)) {
+          var f = free / ih;
+          img.style.width = Math.floor(iw * f) + 'px'; img.style.height = Math.floor(ih * f) + 'px';
+          node.style.width = (Math.floor(iw * f) + 18) + 'px';
+          inner.appendChild(node);
+          if (!over()) { cur.push(node); return; }
+          inner.removeChild(node);
+          img.style.width = iw + 'px'; img.style.height = ih + 'px'; node.style.width = (iw + 18) + 'px';
+        }
+      }
+      if (cur.length) push();
+      inner.appendChild(node); cur.push(node);
+    });
+    if (cur.length) out.push(cur);
+    document.body.removeChild(meas);
+    return out.map(function (nodes) { return { run: run, nodes: nodes }; });
+  }
+
+  function glusightBlocks(p) {
+    var list = [];
+    var innerW = G.pw - 80, maxH = G.ph * 0.44;
+    p.sections.forEach(function (sec, si) {
+      var first = true;
+      sec.forEach(function (b) {
+        var n;
+        switch (b.t) {
+          case 'kicker': n = h('p', 'kicker'); n.textContent = b.x; break;
+          case 'h1': n = h('h2', 'title'); n.textContent = b.x; break;
+          case 'h2': n = h('h2', 'sec'); n.textContent = b.x; break;
+          case 'h3': n = h('h3'); n.textContent = b.x; break;
+          case 'h4': n = h('h4'); n.textContent = b.x; break;
+          case 'quote': n = h('blockquote'); n.textContent = b.x; break;
+          case 'li': n = h('ul'); var li = h('li'); li.textContent = b.x; n.appendChild(li); break;
+          case 'cap': n = h('p', 'small'); n.textContent = b.x; break;
+          case 'photo': n = makePrint(b.src, b.alt, b.cap, b.w, b.h, innerW, maxH); break;
+          default: n = h('p', b.lead ? 'lead' : (b.small ? 'small' : '')); n.textContent = b.x;
+        }
+        if (first) { n._break = true; first = false; }
+        list.push(n);
+      });
+    });
+    return list;
+  }
+
+  function visualBlocks(p) {
+    var list = [], innerW = G.pw - 80, maxH = G.ph * 0.6;
+    p.slides.forEach(function (s) {
+      var pr = makePrint(s.src, s.alt, '', 0, 0, innerW, maxH);
+      // real ratio once loaded is unknown here: assume 3:2 landscape, the prints keep their own ratio
+      pr._break = true;
+      list.push(pr);
+      var t = h('h3'); t.textContent = s.title; list.push(t);
+      var d = h('p'); d.textContent = s.text; list.push(d);
+    });
+    return list;
+  }
+
+  function opener(p) {
+    var box = h('div', 'opener');
+    box.appendChild(h('p', 'kicker', esc(p.label === 'GluSight' ? 'Case study' : 'Visual project')));
+    box.appendChild(h('h2', 'title', esc(p.label)));
+    box.appendChild(h('div', 'rule'));
+    if (p.meta) box.appendChild(h('p', 'meta', esc(p.meta)));
+    if (p.overview) box.appendChild(h('p', 'lead', esc(p.overview.text)));
+    return { run: p.label, nodes: [box] };
+  }
+
+  function buildPages() {
+    tiltI = 0;
+    var body = [];
+    tocStarts = [];
+    C.projects.forEach(function (p) {
+      tocStarts.push(3 + body.length);
+      if (p.sections) body = body.concat(flow(glusightBlocks(p), p.label));
+      else { body.push(opener(p)); body = body.concat(flow(visualBlocks(p), p.label)); }
+    });
+
+    var list = [];
+    // 0 front cover
+    list.push({ cover: true, html: '<div class="cover-frame"></div><div class="page-inner">' + MARK + '<h1>Case Studies</h1><div class="rule"></div><div class="by">Harsh Pal</div></div>' });
+    // 1 ex libris, 2 contents
+    list.push({ html: '<div class="page-inner"><div class="ex-libris">' + MARK + '<p>From the kitchen counter of Harsh&nbsp;Pal</p><span>Design, 3D and visual work, 2025&#8209;2026</span></div></div>' });
+    var toc = '<div class="page-inner"><p class="kicker">Inside</p><h2 class="title">Contents</h2><div class="rule"></div><ol class="toc-list">';
+    C.projects.forEach(function (p, i) {
+      toc += '<li><button type="button" class="toc-btn" data-page="' + tocStarts[i] + '"><span class="t">' + esc(p.label) + '</span><span class="dots"></span><span class="pg">' + tocStarts[i] + '</span></button></li>';
+    });
+    toc += '</ol></div>';
+    list.push({ html: toc });
+    body.forEach(function (b) { list.push({ body: b }); });
+    if (list.length % 2 === 0) list.push({ html: '<div class="page-inner"></div>' });   // so the back cover closes on the left
+    list.push({ cover: true, back: true, html: '<div class="cover-frame"></div><div class="page-inner">' + MARK + '<div class="by">harshdesignspal.com</div></div>' });
+    return list;
+  }
+
+  function renderPages(list) {
+    bookEl.innerHTML = '';
+    var els = [];
+    list.forEach(function (d, i) {
+      var pg = h('div', 'page' + (d.cover ? ' cover' : '') + (d.back ? ' back' : ''));
+      if (d.cover) pg.setAttribute('data-density', 'hard');
+      if (d.body) {
+        var inner = h('div', 'page-inner');
+        d.body.nodes.forEach(function (n) { inner.appendChild(n); });
+        pg.appendChild(inner);
+        var run = h('div', 'page-run'); run.textContent = d.body.run; pg.appendChild(run);
+      } else {
+        pg.innerHTML = d.html;
+      }
+      if (!d.cover && i > 2) { var num = h('div', 'page-num'); num.textContent = i; pg.appendChild(num); }
+      els.push(pg);
+      bookEl.appendChild(pg);
+    });
+    return els;
+  }
+
+  function initFlip(startPage) {
+    if (flip) { try { flip.destroy(); } catch (e) {} flip = null; bookEl = document.createElement('div'); bookEl.className = 'book'; bookEl.id = 'book'; wrap.insertBefore(bookEl, catcher); }
+    pages = renderPages(buildPages());
+    flip = new PageFlip(bookEl, {
+      width: G.pw, height: G.ph, size: 'fixed', autoSize: true,
+      showCover: true, usePortrait: G.portrait, startPage: startPage || 0,
+      drawShadow: true, maxShadowOpacity: 0.45, flippingTime: reduceMotion ? 300 : 900,
+      mobileScrollSupport: false, showPageCorners: true, disableFlipByClick: false, clickEventForward: true
+    });
+    flip.loadFromHTML(pages);
+    flip.on('flip', onFlip);
+    flip.on('changeState', function () { dirty(); });
+    // clicks inside the pages: contents entries and prints
+    bookEl.addEventListener('click', onBookClick);
+    updateControls();
+  }
+
+  // ---------- states ----------
+  function tween(dur, fn, done) {
+    if (reduceMotion) dur = Math.min(dur, 1);
+    var t0 = performance.now();
+    (function tick(now) {
+      var t = Math.min(1, (now - t0) / dur);
+      fn(t);
+      if (t < 1) requestAnimationFrame(tick); else if (done) done();
+    })(t0);
+  }
+  var easeOut = function (t) { return 1 - Math.pow(1 - t, 3); };
+  var easeInOut = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+
+  function restClosed() { return { x: G.closedDx + G.pw * 0.03, y: G.ph * 0.02, r: -3.2 }; }
+
+  function arrive() {
+    state = 'arriving';
+    catcher.hidden = false;
+    var end = restClosed();
+    var start = { x: end.x + G.vw * 0.06, y: -(G.top + G.ph * 1.15), r: 21 };
+    tween(1300, function (t) {
+      var e = easeOut(t);
+      pose.x = start.x + (end.x - start.x) * e;
+      pose.y = start.y + (end.y - start.y) * e;
+      // the turn lags the slide a little and settles past the end, like paper sliding on stone
+      var er = 1 - Math.pow(1 - t, 2.4);
+      var settle = Math.sin(Math.min(1, t * 1.15) * Math.PI) * -2.2 * (t > 0.6 ? (1 - t) / 0.4 : 1);
+      pose.r = start.r + (end.r - start.r) * er + (t > 0.55 ? settle : 0);
+      pose.h = Math.max(0, 1 - t * 1.25);
+      applyPose();
+    }, function () {
+      pose.h = 0; applyPose();
+      state = 'closed';
+      hint.classList.add('is-on');
+    });
+  }
+
+  function openBook(toPage) {
+    if (state !== 'closed') return;
+    state = 'opening';
+    hint.classList.remove('is-on');
+    catcher.hidden = true;
+    var from = { x: pose.x, y: pose.y, r: pose.r };
+    var flipT = reduceMotion ? 300 : 900;
+    tween(780, function (t) {
+      var e = easeInOut(t);
+      pose.x = from.x * (1 - e); pose.y = from.y * (1 - e); pose.r = from.r * (1 - e);
+      pose.h = Math.sin(t * Math.PI) * 0.12;
+      applyPose();
+    });
+    setTimeout(function () {
+      if (typeof toPage === 'number' && toPage > 1) flip.flip(toPage); else flip.flipNext();
+      tween(flipT, function (t) { openP = Math.min(1, Math.pow(t, 0.55) * 1.05); applyPose(); }, function () {
+        openP = 1; state = 'open'; controls.classList.add('is-on'); updateControls(); applyPose();
+      });
+    }, 160);
+  }
+
+  function closeBook() {
+    if (state !== 'open') return;
+    state = 'closing';
+    controls.classList.remove('is-on');
+    var flipT = reduceMotion ? 300 : 900;
+    flip.flip(0);
+    tween(flipT, function (t) { openP = 1 - easeInOut(t); applyPose(); }, function () {
+      openP = 0;
+      var end = restClosed();
+      tween(700, function (t) {
+        var e = easeInOut(t);
+        pose.x = end.x * e; pose.y = end.y * e; pose.r = end.r * e;
+        applyPose();
+      }, function () { state = 'closed'; catcher.hidden = false; hint.classList.add('is-on'); });
+    });
+  }
+
+  function onFlip(e) {
+    updateControls();
+    dirty();
+    if (state === 'open' && e.data === 0) {
+      // the reader closed the cover by hand
+      state = 'closing';
+      controls.classList.remove('is-on');
+      var flipT = reduceMotion ? 300 : 900;
+      tween(flipT * 0.6, function (t) { openP = 1 - t; applyPose(); }, function () {
+        openP = 0; var end = restClosed();
+        tween(700, function (t) { var k = easeInOut(t); pose.x = end.x * k; pose.y = end.y * k; pose.r = end.r * k; applyPose(); },
+          function () { state = 'closed'; catcher.hidden = false; hint.classList.add('is-on'); });
+      });
+    }
+  }
+
+  function updateControls() {
+    if (!flip) return;
+    var i = flip.getCurrentPageIndex(), n = flip.getPageCount();
+    $('ctl-prev').disabled = i <= 1;
+    $('ctl-next').disabled = i >= n - 2;
+  }
+
+  function onBookClick(e) {
+    var t = e.target.closest ? e.target.closest('.toc-btn, .print') : null;
+    if (!t || state !== 'open') return;
+    if (t.classList.contains('toc-btn')) { flip.flip(+t.getAttribute('data-page')); return; }
+    takeOut(t);
+  }
+
+  // ---------- prints taken out onto the counter ----------
+  var loose = null;
+  function takeOut(btn) {
+    if (loose) return;
+    var d = btn._data, img = btn.querySelector('img');
+    var rect = img.getBoundingClientRect();
+    var r = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : d.r;
+    var el = h('div', 'loose-print');
+    var im = h('img'); im.src = d.src; im.alt = d.alt || ''; el.appendChild(im);
+    if (d.cap) { var c = h('div', 'cap'); c.textContent = d.cap; el.appendChild(c); }
+    var capH = d.cap ? 46 : 12;
+    var maxW = Math.min(G.vw * (G.portrait ? 0.9 : 0.58), 980), maxH = G.vh * 0.74;
+    var natW = img.naturalWidth || 1100;
+    var iw = Math.min(maxW - 24, (maxH - capH - 12) * r, natW * 1.3);
+    var W = iw + 24, H = iw / r + 12 + capH;
+    el.style.width = W + 'px';
+    printLayer.appendChild(el);
+    printLayer.classList.add('is-on');
+    var sx = rect.left + rect.width / 2, sy = rect.top + rect.height / 2, s0 = (rect.width + 18) / W;
+    var tx = G.vw / 2 + (G.portrait ? 0 : G.vw * 0.03), ty = G.vh / 2 - 10;
+    var tilt = parseFloat(getComputedStyle(btn).getPropertyValue('--tilt')) || 0;
+    var endR = tilt > 0 ? 2.2 : -2.4;
+    loose = { el: el, btn: btn, W: W, H: H, x: sx, y: sy, s: s0, r: tilt, h: 0, from: { sx: sx, sy: sy, s0: s0, r: tilt } };
+    btn.style.visibility = 'hidden';
+    function set() {
+      el.style.transform = 'translate(' + (loose.x - W / 2) + 'px,' + (loose.y - H / 2) + 'px) scale(' + loose.s + ') rotate(' + loose.r + 'deg)';
+      dirty();
+    }
+    tween(820, function (t) {
+      var e = easeInOut(t);
+      loose.x = sx + (tx - sx) * e; loose.y = sy + (ty - sy) * e - Math.sin(t * Math.PI) * 26;
+      loose.s = s0 + (1 - s0) * easeOut(t);
+      loose.r = tilt + (endR - tilt) * e;
+      loose.h = Math.sin(t * Math.PI) * 0.9;
+      set();
+    }, function () { loose.h = 0; set(); loose.ready = true; });
+    loose.set = set;
+  }
+  function putBack() {
+    if (!loose || !loose.ready) return;
+    var L = loose; L.ready = false;
+    var b = L.btn.querySelector('img').getBoundingClientRect();
+    var sx = L.x, sy = L.y, s1 = L.s, r1 = L.r;
+    var tx = b.left + b.width / 2, ty = b.top + b.height / 2, ts = (b.width + 18) / L.W, tr = L.from.r;
+    tween(640, function (t) {
+      var e = easeInOut(t);
+      L.x = sx + (tx - sx) * e; L.y = sy + (ty - sy) * e - Math.sin(t * Math.PI) * 18;
+      L.s = s1 + (ts - s1) * e; L.r = r1 + (tr - r1) * e; L.h = Math.sin(t * Math.PI) * 0.7;
+      L.set();
+    }, function () {
+      L.btn.style.visibility = '';
+      L.el.remove(); loose = null; printLayer.classList.remove('is-on'); dirty();
+      try { L.btn.focus({ preventScroll: true }); } catch (e) {}
+    });
+  }
+  printLayer.addEventListener('click', putBack);
+
+  // ---------- light and shadows ----------
+  var needs = false;
+  function dirty() { if (!needs) { needs = true; requestAnimationFrame(draw); } }
+
+  function quadOfBook() {
+    if (!G || state === 'away') return null;
+    // footprint: the cover (closed) widening to the spread as it opens
+    var x0, x1;
+    if (G.portrait) { x0 = 0; x1 = G.pw; }
+    else { x0 = G.pw * (1 - openP); x1 = G.pw * 2; }
+    var pts = [[x0, 0], [x1, 0], [x1, G.ph], [x0, G.ph]];
+    var ocx = (G.portrait ? G.pw / 2 : G.pw * 1.5) * (1 - openP) + (G.bw / 2) * openP, ocy = G.ph / 2;
+    var a = pose.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return pts.map(function (p) {
+      var dx = p[0] - ocx, dy = p[1] - ocy;
+      return [G.left + ocx + pose.x + dx * c - dy * s, G.top + ocy + pose.y + dx * s + dy * c];
+    });
+  }
+  function quadOfLoose() {
+    if (!loose) return null;
+    var W = loose.W * loose.s, H = loose.H * loose.s, a = loose.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [[-W / 2, -H / 2], [W / 2, -H / 2], [W / 2, H / 2], [-W / 2, H / 2]].map(function (p) {
+      return [loose.x + p[0] * c - p[1] * s, loose.y + p[0] * s + p[1] * c];
+    });
+  }
+  function path(ctx, q, dx, dy) {
+    ctx.beginPath();
+    q.forEach(function (p, i) { if (i) ctx.lineTo(p[0] + dx, p[1] + dy); else ctx.moveTo(p[0] + dx, p[1] + dy); });
+    ctx.closePath();
+  }
+  // sunlight comes from the upper left: shadows fall to the right and a little down
+  var SUN = { x: 0.9, y: 0.45 };
+
+  function drawShadow(cv, items) {
+    var ctx = cv.getContext('2d'), dpr = cv._dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!items.length) return;
+    // sun shadow, kept only where the sun reaches the marble
+    var off = cv._off || (cv._off = document.createElement('canvas'));
+    off.width = cv.width; off.height = cv.height;
+    var o = off.getContext('2d');
+    o.setTransform(dpr, 0, 0, dpr, 0, 0);
+    items.forEach(function (it) {
+      var d = 3 + it.h * 46;
+      o.filter = 'blur(' + (2.5 + it.h * 16).toFixed(1) + 'px)';
+      o.fillStyle = 'rgba(46, 28, 12,' + (0.5 - it.h * 0.18).toFixed(3) + ')';
+      path(o, it.q, SUN.x * d, SUN.y * d);
+      o.fill();
+    });
+    o.filter = 'none';
+    if (IMG.alpha) {
+      o.globalCompositeOperation = 'destination-in';
+      o.drawImage(IMG.alpha, G.ox, G.oy, G.s, G.s);
+      o.globalCompositeOperation = 'source-over';
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(off, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // soft contact shadow everywhere (also in the shade)
+    items.forEach(function (it) {
+      ctx.filter = 'blur(' + (1.5 + it.h * 10).toFixed(1) + 'px)';
+      ctx.fillStyle = 'rgba(30, 18, 8,' + (0.34 - it.h * 0.22).toFixed(3) + ')';
+      path(ctx, it.q, 0.6 + it.h * 6, 1.2 + it.h * 10);
+      ctx.fill();
+    });
+    ctx.filter = 'none';
+  }
+
+  function drawLightOn(cv, quads, img, alpha, base) {
+    var ctx = cv.getContext('2d'), dpr = cv._dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!img) return;
+    quads.forEach(function (q) {
+      ctx.save(); path(ctx, q, 0, 0); ctx.clip();
+      if (base) { ctx.fillStyle = base; ctx.fill(); }
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(img, G.ox, G.oy, G.s, G.s);
+      ctx.restore();
+    });
+  }
+
+  function draw() {
+    needs = false;
+    if (!G) return;
+    var bq = quadOfBook(), lq = quadOfLoose();
+    drawShadow(cvShadow, bq ? [{ q: bq, h: pose.h }] : []);
+    drawShadow(cvPShadow, lq ? [{ q: lq, h: loose.h }] : []);
+    var lit = [];
+    if (bq) lit.push(bq);
+    if (lq) lit.push(lq);
+    // shade: keep the text readable in the shadow bands (the shade is lifted to about 70%)
+    drawLightOn(cvLight, lit, IMG.light, 0.74, '#ffffff');
+    drawLightOn(cvGlow, lit, IMG.glow, 0.16, null);
+  }
+
+  // ---------- input ----------
+  catcher.addEventListener('click', function () { openBook(); });
+  $('ctl-prev').addEventListener('click', function () { if (state === 'open') flip.flipPrev('bottom'); });
+  $('ctl-next').addEventListener('click', function () { if (state === 'open') flip.flipNext('bottom'); });
+  $('ctl-contents').addEventListener('click', function () { if (state === 'open') flip.flip(2); });
+  $('ctl-close').addEventListener('click', closeBook);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && loose) { putBack(); return; }
+    if (state === 'closed' && (e.key === 'Enter' || e.key === ' ') && document.activeElement === catcher) return;
+    if (state !== 'open' || loose) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); flip.flipNext('bottom'); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); flip.flipPrev('bottom'); }
+  });
+
+  var rt = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () {
+      var was = flip ? flip.getCurrentPageIndex() : 0;
+      var oldPortrait = G.portrait;
+      layout();
+      initFlip(state === 'open' ? was : 0);
+      if (state === 'closed' || state === 'arriving') { var e = restClosed(); pose.x = e.x; pose.y = e.y; pose.r = e.r; }
+      if (oldPortrait !== G.portrait && state !== 'open') openP = 0;
+      applyPose();
+    }, 180);
+  });
+
+  // ---------- go ----------
+  function start() {
+    layout();
+    // show the counter only once its render has arrived, so the glasses and jars never float on nothing
+    var counter = document.querySelector('.counter');
+    var scene = document.getElementById('scene');
+    scene.style.opacity = '0';
+    scene.style.transition = 'opacity .5s ease';
+    var reveal = function () { scene.style.opacity = '1'; };
+    if (counter.complete && counter.naturalWidth) reveal();
+    else { counter.addEventListener('load', reveal, { once: true }); counter.addEventListener('error', reveal, { once: true }); }
+    initFlip(0);
+    var e = restClosed();
+    pose = { x: e.x, y: -(G.top + G.ph * 1.2), r: 21, h: 1 };
+    applyPose();
+    // give the counter a moment, then slide the book in
+    var go = function () { setTimeout(arrive, 450); };
+    if (counter.complete && counter.naturalWidth) go(); else { counter.addEventListener('load', go, { once: true }); counter.addEventListener('error', go, { once: true }); }
+  }
+  // load every face the pages use before measuring them (the caption font is otherwise only fetched on first use)
+  if (document.fonts && document.fonts.load) {
+    var faces = ['16px Montserrat', '500 16px Montserrat', '32px "GFS Didot"', '500 21px Caveat'];
+    var go = false, once = function () { if (!go) { go = true; start(); } };
+    Promise.all(faces.map(function (f) { return document.fonts.load(f).catch(function () {}); })).then(once, once);
+    setTimeout(once, 2500);   // never wait forever on a slow font
+  } else window.addEventListener('load', start);
+})();
