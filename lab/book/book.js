@@ -106,15 +106,25 @@
     wrap.style.transformOrigin = ocx + 'px ' + (G.ph / 2) + 'px';
     wrap.style.transform = 'translate(' + pose.x.toFixed(2) + 'px,' + pose.y.toFixed(2) + 'px) rotate(' + pose.r.toFixed(3) + 'deg) scale(' + pose.k.toFixed(4) + ')';
     placeEdges();
+    alignPageLight();
     needs = true; draw();   // same frame as the transform, so the light never lags behind the book
+  }
+  // line each page's light up with the counter, for where that page lies when the book is open
+  function alignPageLight() {
+    if (!bookEl || !G) return;
+    var x0 = G.left + pose.x, y0 = G.top + pose.y, st = bookEl.style;
+    st.setProperty('--ls', G.s + 'px');
+    st.setProperty('--bpl', (G.ox - x0) + 'px ' + (G.oy - y0) + 'px');
+    st.setProperty('--bpr', (G.ox - x0 - G.pw) + 'px ' + (G.oy - y0) + 'px');
+    bookEl.classList.toggle('lit-pages', !bookIsShut());
   }
   // the block of pages under whatever is lying open (or the cover when shut)
   function placeEdges() {
     var l, w;
     if (bookIsShut()) { var cb = coverBox(); l = cb[0]; w = cb[1] - cb[0]; }
     else {
-      var rs = visibleRects();
-      if (!rs.length) return;
+      var rs = flatRects();
+      if (!rs.length) { edges.style.width = '0px'; return; }
       var wr = wrap.getBoundingClientRect();
       var minL = Infinity, maxR = -Infinity;
       rs.forEach(function (r) { minL = Math.min(minL, r.left); maxR = Math.max(maxR, r.right); });
@@ -137,13 +147,63 @@
       else if (idx >= n - 1) out.push(box(x0));
       else { out.push(box(x0)); out.push(box(x0 + G.pw)); }
     }
+    return out;
+  }
+  // A hard board mid-turn, as its exact projected outline (not its bounding box, which
+  // reaches above and below the page and painted dark wedges onto the counter).
+  function hardTurning() {
+    var res = [];
+    if (!bookEl) return res;
     var items = bookEl.querySelectorAll('.stf__item.--hard');
     for (var k = 0; k < items.length; k++) {
       var it = items[k];
-      if (it.style.display === 'none' || !/rotateY/.test(it.style.transform || '')) continue;
-      var r = it.getBoundingClientRect();
-      if (r.width > 4 && r.height > 4 && r.right > 0 && r.left < G.vw) out.push(r);
+      var m = /rotateY\((-?[\d.e-]+)deg\)/.exec(it.style.transform || '');
+      if (it.style.display === 'none' || !m) continue;
+      var a = parseFloat(m[1]);
+      if (Math.abs(a) < 0.01 || Math.abs(a) > 179.99) continue;  // lying flat: counted with the spread
+      res.push({ el: it, a: a * Math.PI / 180 });
     }
+    return res;
+  }
+  // The halves with paper lying flat on them. While a hard board turns, a half the board has
+  // lifted off may be bare counter, so read what PageFlip is actually showing flat.
+  function flatRects() {
+    if (!hardTurning().length) return visibleRects();
+    var x0 = G.left + pose.x, y0 = G.top + pose.y, halves = {};
+    var items = bookEl.querySelectorAll('.stf__item');
+    for (var k = 0; k < items.length; k++) {
+      var it = items[k];
+      if (it.style.display === 'none' || /rotate/.test(it.style.transform || '') || /polygon/.test(it.style.clipPath || '')) continue;
+      var r = it.getBoundingClientRect();
+      if (r.width < 4) continue;
+      halves[(r.left + r.width / 2) < x0 + G.pw ? 'l' : 'r'] = true;
+    }
+    var out = [], box = function (l) { return { left: l, top: y0, right: l + G.pw, bottom: y0 + G.ph, width: G.pw, height: G.ph }; };
+    if (G.portrait) { if (halves.l || halves.r) out.push(box(x0)); return out; }
+    if (halves.l) out.push(box(x0));
+    if (halves.r) out.push(box(x0 + G.pw));
+    return out;
+  }
+  function turningBoards() {
+    var out = [];
+    hardTurning().forEach(function (t) {
+      var it = t.el, blk = it.offsetParent || it.parentNode;
+      var br = blk.getBoundingClientRect();
+      var sx = br.width / (blk.offsetWidth || br.width), sy = br.height / (blk.offsetHeight || br.height);
+      var cx = blk.offsetWidth / 2, cy = blk.offsetHeight / 2;
+      var tm = /translate3d\((-?[\d.]+)px/.exec(it.style.transform || ''), tx = tm ? parseFloat(tm[1]) : 0;
+      var om = (it.style.transformOrigin || '0px 0px').split(' '), ox = parseFloat(om[0]) || 0;
+      var L = it.offsetLeft, T = it.offsetTop, W = it.offsetWidth, H = it.offsetHeight;
+      var c = Math.cos(t.a), sn = Math.sin(t.a);
+      if (c * 1 !== c) return;
+      var pts = [[0, 0], [W, 0], [W, H], [0, H]].map(function (p) {
+        var dx = p[0] - ox;
+        var X = L + ox + tx + dx * c, Z = -dx * sn, Y = T + p[1];
+        var f = 2000 / (2000 - Z);
+        return [br.left + (cx + (X - cx) * f) * sx, br.top + (cy + (Y - cy) * f) * sy];
+      });
+      out.push(pts);
+    });
     return out;
   }
 
@@ -342,6 +402,10 @@
         pg.innerHTML = d.html;
       }
       if (!d.cover && !d.inside && i > 2) { var num = h('div', 'page-num'); num.textContent = i; pg.appendChild(num); }
+      // the jaali light lives on the paper itself, so it can never fall on bare counter
+      pg.classList.add(!G.portrait && i % 2 === 0 ? 'side-r' : 'side-l');
+      var pl = h('div', 'page-light'); pl.setAttribute('aria-hidden', 'true'); pg.appendChild(pl);
+      var pgl = h('div', 'page-glow'); pgl.setAttribute('aria-hidden', 'true'); pg.appendChild(pgl);
       els.push(pg);
       bookEl.appendChild(pg);
     });
@@ -357,7 +421,7 @@
       width: G.pw, height: G.ph, size: 'fixed', autoSize: true,
       showCover: true, usePortrait: G.portrait, startPage: startPage || 0,
       drawShadow: true, maxShadowOpacity: 0.28, flippingTime: reduceMotion ? 300 : 900,
-      mobileScrollSupport: false, showPageCorners: true, disableFlipByClick: true, clickEventForward: false
+      mobileScrollSupport: false, showPageCorners: false, disableFlipByClick: true, clickEventForward: false
     });
     flip.loadFromHTML(pages);
     flip.on('flip', onFlip);
@@ -550,8 +614,9 @@
   function quadsOfBook() {
     if (!G || state === 'away') return [];
     if (!bookIsShut()) {
-      // open: light exactly the pages that are lying there (and the one turning)
-      return visibleRects().map(function (r) { return [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]]; });
+      // open: the spread lying flat, plus the exact outline of a board while it turns
+      var flat = flatRects().map(function (r) { return [[r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]]; });
+      return flat.concat(turningBoards());
     }
     var cb = coverBox(), ocx = (cb[0] + cb[1]) / 2, ocy = G.ph / 2;
     var a = pose.r * Math.PI / 180, c = Math.cos(a) * pose.k, sn = Math.sin(a) * pose.k;
@@ -634,7 +699,7 @@
     var bqs = quadsOfBook(), lq = quadOfLoose();
     drawShadow(cvShadow, bqs.map(function (q) { return { q: q, h: pose.h }; }));
     drawShadow(cvPShadow, lq ? [{ q: lq, h: loose.h }] : []);
-    var lit = bqs.slice();
+    var lit = bookIsShut() ? bqs.slice() : [];   // open: the light is on the pages themselves
     if (lq) lit.push(lq);
     // shade: keep the text readable in the shadow bands (the shade is lifted to about 70%)
     drawLightOn(cvLight, lit, IMG.light, 0.74, '#ffffff');

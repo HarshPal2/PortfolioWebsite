@@ -173,3 +173,15 @@ button { font: inherit; }
 /* inside of the covers: a paper endpaper glued to the board */
 .page.endpaper { background-color: #efe6d4; }
 .page.endpaper::after { display: none; }
+
+/* the jaali light on the paper itself (open book): the counter's light map, lined up per page */
+.page-light, .page-glow {
+  position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0;
+  background-repeat: no-repeat; background-size: var(--ls) var(--ls);
+}
+.page-light { background-image: url('img/lightmap.webp'); mix-blend-mode: multiply; }
+.page-glow { background-image: url('img/glow.webp'); mix-blend-mode: screen; }
+.page.side-l .page-light, .page.side-l .page-glow { background-position: var(--bpl); }
+.page.side-r .page-light, .page.side-r .page-glow { background-position: var(--bpr); }
+.book.lit-pages .page-light { opacity: .74; }
+.book.lit-pages .page-glow { opacity: .16; }
