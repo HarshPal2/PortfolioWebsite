@@ -6,7 +6,7 @@ import GlusightCaseStudy from '@/content/house/GlusightCaseStudy';
 
 function KitchenBlog({ stageRef }) {
   return (
-    <div ref={stageRef} id="kitchen-blog-stage" className="kitchen-blog-stage" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Case study">
+    <div ref={stageRef} id="kitchen-blog-stage" className="kitchen-blog-stage" inert role="dialog" aria-modal="true" aria-label="Case study">
       <div className="kitchen-stage-backdrop" id="kitchen-stage-backdrop" />{' '}
       {/* Edge-to-Edge 3D Kitchen Canvas Environment (Matching PC Screen Section) */}{' '}
       <div className="kitchen-canvas-wrapper" id="kitchen-canvas-wrapper">

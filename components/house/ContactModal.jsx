@@ -4,8 +4,8 @@ import ContactForm from './ContactForm';
 
 export default function ContactModal({ modalRef, onClose }) {
   return (
-    <div ref={modalRef} id="contact-modal" className="contact-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Contact Harsh">
-      <div className="contact-modal-backdrop" id="contact-modal-backdrop" onClick={(e) => { e.preventDefault(); onClose(); }} />{' '}
+    <div ref={modalRef} id="contact-modal" className="contact-modal" inert role="dialog" aria-modal="true" aria-label="Contact Harsh">
+      <div className="contact-modal-backdrop" id="contact-modal-backdrop" role="presentation" aria-hidden="true" onClick={(e) => { e.preventDefault(); onClose(); }} />{' '}
       <div className="contact-modal-container">
         <div className="contact-modal-card">
           <button type="button" className="contact-modal-close" id="contact-modal-close" aria-label="Close Contact Interface" onClick={(e) => { e.preventDefault(); onClose(); }}>{' '}

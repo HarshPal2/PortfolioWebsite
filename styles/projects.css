@@ -101,6 +101,10 @@ body {
    ========================================================================== */
 .pc-exit-btn {
   display: none !important;
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
 }
 
 .pc-exit-btn:focus {

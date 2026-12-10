@@ -48,20 +48,20 @@ function PcScreen() {
           {/* Exit Projects Interactive Overlay */}{' '}
           {/* Positioned over the top-left corner of the PC monitor frame */}{' '}
           {/* Uses the same white glow polygon style as home interactive objects */}{' '}
-          <div id="exit-projects-btn" className="pc-exit-btn" role="button" aria-label="Exit Projects" tabIndex="0">
+          <button type="button" id="exit-projects-btn" className="pc-exit-btn" aria-label="Exit Projects">
             <svg className="pc-exit-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
               <polygon className="pc-exit-shape glow-shape" points="2,2 98,2 98,98 2,98" />
             </svg>{' '}
             <span className="pc-exit-tooltip-label">
               Exit Projects
             </span>
-          </div>
+          </button>
         </div>
         {/* /.monitor-screen-stage */}
       </div>
       {/* /.layer-screen */}
     </div>
-      <div id="cinematic-video-modal" className="cinematic-video-modal" aria-hidden="true">
+      <div id="cinematic-video-modal" className="cinematic-video-modal" inert>
       {/* Fade to black curtain */}{' '}
       <div className="cinematic-black-curtain" id="cinematic-curtain" />{' '}
       {/* Video player container */}{' '}

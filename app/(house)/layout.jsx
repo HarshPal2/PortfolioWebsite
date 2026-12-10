@@ -1,5 +1,6 @@
 // Root layout for the 3D house (/).
 import '@/styles/house.css';
+import '@/app/fonts';
 
 export const metadata = {
   title: 'Harsh — Visual Designer & 3D Artist',
@@ -47,10 +48,6 @@ export default function HouseLayout({ children }) {
         <link rel="apple-touch-icon" href="/Media/logo/apple-touch-icon.png" />
         <meta name="theme-color" content="#000000" />
         {/* Fonts: GFS Didot (headline), Belleza (body), Alyamama, Playfair Display & Montserrat */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Belleza&family=GFS+Didot&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400;1,700&display=swap" rel="stylesheet" />
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/alyamama/index.css" />
         <link rel="prefetch" href="projects/" />
         <link rel="prefetch" href="/Media/BedroomToPCScreen/BedroomToPc0562.avif" />
       </head>
