@@ -535,9 +535,14 @@ document.addEventListener('DOMContentLoaded', () => {
       hide() {
         depth = Math.max(0, depth - 1);
         if (depth > 0) return;
-        if (timer) { clearTimeout(timer); timer = null; }
-        if (el) el.classList.remove('is-visible');
-        document.documentElement.classList.remove('is-transition-loading');
+        // Waits often follow one another (opening frames, then the rest, then the room picture).
+        // Hold off briefly so the pill does not blink off and on between them.
+        setTimeout(() => {
+          if (depth > 0) return;
+          if (timer) { clearTimeout(timer); timer = null; }
+          if (el) el.classList.remove('is-visible');
+          document.documentElement.classList.remove('is-transition-loading');
+        }, 160);
       }
     };
   })();
@@ -615,11 +620,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  let releaseHold = null;
   function stopCurrentAnimation() {
     if (currentAnimId !== null) {
       cancelAnimationFrame(currentAnimId);
       currentAnimId = null;
     }
+    if (releaseHold) { releaseHold(); releaseHold = null; }
   }
 
   function playImageSequence(canvas, frames, startIdx, endIdx, onComplete, onFrame) {
@@ -630,6 +637,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let currentIdx = startIdx;
+    let holding = false;   // waiting on a frame that is still downloading (Loading pill shown)
+    releaseHold = () => { if (holding) { holding = false; TransitionLoader.hide(); } };
     const step = startIdx <= endIdx ? 1 : -1;
     const frameInterval = 1000 / 24; // 24 FPS = 41.67ms per frame
     let lastTime = performance.now();
@@ -641,6 +650,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const img = frames[currentIdx];
         if (img && img.naturalWidth > 0) {
+          if (holding) { holding = false; TransitionLoader.hide(); }
           drawFrameToCanvas(canvas, img);
 
           if (typeof onFrame === 'function') {
@@ -666,9 +676,11 @@ document.addEventListener('DOMContentLoaded', () => {
             };
             img.addEventListener('load', onReady, { once: true });
             img.addEventListener('error', onReady, { once: true });
-          } else if (img._waitStartTime && (performance.now() - img._waitStartTime > 150)) {
-            // Frame wait limit exceeded (150ms) — skip forward so animation flow doesn't freeze
+          } else if (img._waitStartTime && (performance.now() - img._waitStartTime > FRAME_STALL_MS)) {
+            // This frame has not arrived for a long time (stalled connection): move on rather than
+            // freeze for ever. Until then the last frame stays on screen with the Loading pill.
             img._loadWaiting = false;
+            if (holding) { holding = false; TransitionLoader.hide(); }
             if (currentIdx === endIdx) {
               currentAnimId = null;
               if (onComplete) onComplete();
@@ -676,8 +688,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             currentIdx += step;
           }
+          if (img._loadWaiting && !holding) { holding = true; TransitionLoader.show(); }
         } else {
           // Frame completed with error or unavailable — skip to next to keep sequence flowing
+          if (holding) { holding = false; TransitionLoader.hide(); }
           if (currentIdx === endIdx) {
             currentAnimId = null;
             if (onComplete) onComplete();
@@ -969,7 +983,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Wait until every frame has settled (loaded or failed) or the timeout elapses.
   // Resolves with the fraction of frames that loaded successfully (0..1).
-  const SEQUENCE_READY_TIMEOUT_MS = 2000;
+  // How long a transition waits for its opening frames before giving up on the animation. Only a
+  // connection that has stalled gets this far: until then the Loading pill shows and the old room stays.
+  const SEQUENCE_READY_TIMEOUT_MS = 20000;
+  // How long playback holds on one frame that is still downloading before moving past it.
+  const FRAME_STALL_MS = 8000;
+  // A room change is only forced through after this long with no download or drawing progress at all.
+  const STALL_SAFETY_MS = 25000;
+  // How long the rest of a sequence may take to catch up before playback starts anyway (frames still
+  // missing then are waited for one by one, with the pill showing).
+  const SMOOTH_WAIT_MS = 30000;
 
   // Resolves true as soon as the first `count` frames of a playback (in playback order, from startIdx
   // towards endIdx) have loaded, or false if they have not within maxWaitMs.
@@ -984,6 +1007,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const check = () => {
         if (head.every((img) => img && img.complete && img.naturalWidth > 0)) {
           resolve(true);
+          return;
+        }
+        // A frame that failed to download will not arrive however long we wait.
+        if (head.some((img) => img && img.src && img.complete && img.naturalWidth === 0)) {
+          resolve(false);
           return;
         }
         if (performance.now() - start >= maxWaitMs) {
@@ -1098,7 +1126,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hasCompletedTransition) return;
       hasCompletedTransition = true;
       if (safetyTimer) {
-        clearTimeout(safetyTimer);
+        clearInterval(safetyTimer);
         safetyTimer = null;
       }
 
@@ -1108,13 +1136,16 @@ document.addEventListener('DOMContentLoaded', () => {
       const destFrame = getRoomBaseFrame(destRoom);
       if (destFrame && !(destFrame.complete && destFrame.naturalWidth > 0)) {
         let proceeded = false;
+        let settle = null;
+        withLoader(new Promise((res) => { settle = res; }));   // the pill stays until the room is drawn
         const proceed = () => {
           if (proceeded) return;
           proceeded = true;
           clearTimeout(capTimer);
+          settle();
           finishRoomChange();
         };
-        const capTimer = setTimeout(proceed, 12000);
+        const capTimer = setTimeout(proceed, 20000);
         whenFrameReady(destFrame, proceed);
         return;
       }
@@ -1171,14 +1202,28 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     };
 
-    // Safety timeout: transition must never leave the user permanently locked
-    safetyTimer = setTimeout(() => {
-      if (!hasCompletedTransition) {
-        console.warn(`[Transition] Safety timeout fired for ${connKey} — completing room state`);
+    // Safety net: a transition must never leave the page locked. It only steps in when nothing has
+    // happened for a long time (no frame downloaded, no frame drawn), so a slow but working connection
+    // is never cut short and the animation is not skipped.
+    let lastDrawnIdx = -1;
+    let lastSig = '';
+    let lastProgressAt = performance.now();
+    const progressSig = () => {
+      const fr = frameCache[conn.seq] || [];
+      let c = 0;
+      for (let i = 0; i < fr.length; i++) if (fr[i].complete && fr[i].naturalWidth > 0) c++;
+      return c + ':' + lastDrawnIdx;
+    };
+    safetyTimer = setInterval(() => {
+      if (hasCompletedTransition) { clearInterval(safetyTimer); safetyTimer = null; return; }
+      const sig = progressSig();
+      if (sig !== lastSig) { lastSig = sig; lastProgressAt = performance.now(); return; }
+      if (performance.now() - lastProgressAt > STALL_SAFETY_MS) {
+        console.warn(`[Transition] ${connKey} made no progress for ${STALL_SAFETY_MS / 1000}s — completing room state`);
         stopCurrentAnimation();
         completeTransition();
       }
-    }, 6000);
+    }, 500);
 
     let uiDone = false;
     let backdropDone = false;
@@ -1217,11 +1262,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // The opening frames are in. If the rest are still arriving more slowly than the animation
         // plays, wait a moment longer so it does not stall halfway (at most 1.5 s).
         const ordered = conn.reverse ? frames.slice().reverse() : frames;
-        withLoader(awaitSmoothPlayback(ordered, 0, 1500)).then(() => {
+        withLoader(awaitSmoothPlayback(ordered, 0, SMOOTH_WAIT_MS)).then(() => {
           if (hasCompletedTransition) return;
           playImageSequence(activeCanvas, frames, startIdx, endIdx, () => {
             completeTransition();
-          });
+          }, (i) => { lastDrawnIdx = i; });
         });
       });
     };
@@ -1726,7 +1771,7 @@ document.addEventListener('DOMContentLoaded', () => {
           // loaded, at most 2.5 s), then decode the opening frames, so the zoom plays smoothly instead
           // of jumping over frames that are still downloading.
           const warm = (img) => (img && typeof img.decode === 'function') ? img.decode().catch(() => {}) : Promise.resolve();
-          withLoader(awaitSmoothPlayback(frames, 0, 2500)
+          withLoader(awaitSmoothPlayback(frames, 0, SMOOTH_WAIT_MS)
             .then(() => Promise.all([frames[0], frames[1], frames[2], lastFrame].map(warm))))
             .then(doPlay, doPlay);
         }; // end startAnim
@@ -2165,7 +2210,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const ordered = forward ? frames : frames.slice().reverse();
     warmSequenceHead(frames, !forward, 6);
     const canvas = getActiveCanvas();
-    withLoader(awaitSmoothPlayback(ordered, 300, 1500)).then(() => {
+    withLoader(awaitSmoothPlayback(ordered, 300, SMOOTH_WAIT_MS)).then(() => {
       playImageSequence(canvas, frames, forward ? 0 : frames.length - 1, forward ? frames.length - 1 : 0, () => {
         counterBusy = false;
         if (done) done();
