@@ -15,7 +15,7 @@
   if (!C || !PageFlip) return;
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var MARBLE = { l: 0, t: 22.9, r: 89.9, b: 77.0 };     // % of the square counter render
+  var MARBLE = { l: 0, t: 23.1, r: 89.5, b: 77.0 };     // % of the square counter render
   var MARK = '<svg viewBox="0 0 401.96 417.49" aria-hidden="true"><g fill="currentColor"><circle cx="324.34" cy="52.16" r="50.5"/><path d="M0,417.49V129.46C0,81.8,25.75,40.17,64.09,17.68,83.27,6.46,105.62,0,129.46,0s46.19,6.46,65.37,17.71c38.34,22.48,64.06,64.09,64.06,111.75v125.89c0,5.26,4.28,9.54,9.54,9.54h25.89c5.26,0,9.54,4.28,9.54,9.54v24.52c0,5.26,4.28,9.54,9.54,9.54h35.42c5.26,0,9.54,4.28,9.54,9.54v24.52c0,5.26,4.28,9.54,9.54,9.54h24.52c5.26,0,9.54,4.28,9.54,9.54v55.86h-34.07v-43.6c0-5.26-4.28-9.54-9.54-9.54h-24.52c-5.26,0-9.54-4.28-9.54-9.54v-25.89c0-5.26-4.28-9.54-9.54-9.54l-33.84-.21c-5.26,0-9.54-4.28-9.54-9.54v-23.16c0-5.26-4.28-9.54-9.54-9.54l-56.07.21v140.33h-10.93V130.58c.03-.35.03-.74.03-1.12s0-.74-.03-1.12c-.57-35.62-29.65-64.28-65.37-64.28s-64.8,28.67-65.37,64.28c-.03.38-.03.74-.03,1.12s0,.76.03,1.12v286.91"/></g></svg>';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -33,7 +33,7 @@
 
   // ---------- images used for the light ----------
   var IMG = {};
-  var toLoad = { light: 'img/lightmap.webp', glow: 'img/glow.webp', alpha: 'img/litalpha.webp' };
+  var toLoad = { light: 'img/lightmap.webp?v=2', glow: 'img/glow.webp?v=2', alpha: 'img/litalpha.webp?v=2' };
   Object.keys(toLoad).forEach(function (k) {
     var im = new Image(); im.decoding = 'async'; im.src = toLoad[k];
     im.onload = function () { IMG[k] = im; dirty(); };
@@ -50,10 +50,15 @@
   function layout() {
     var vw = window.innerWidth, vh = window.innerHeight;
     var portraitView = vw < 760 || vw < vh * 0.95;
-    var s = Math.max(vw, vh), ox = (vw - s) / 2, oy = (vh - s) / 2;
-    if (portraitView) {
+    // The counter is the last frame of the house's walk to the counter (3:2), centred in a square
+    // image. Fit it exactly as the house canvas does (cover), so nothing shifts or brightens.
+    var s = Math.max(vw, vh * 1.5), ox = (vw - s) / 2, oy = (vh - s) / 2;
+    if (HOUSE) {
+      // embedded after the walk: the house's own last frame is the counter; line up with it exactly
+      s = HOUSE.width; ox = HOUSE.left; oy = HOUSE.top - (s - HOUSE.height) / 2;
+    } else if (portraitView) {
       // zoom in so the marble covers the whole screen, centred a little left of the marble's middle
-      s = Math.max(vw, vh / 0.5);
+      s = Math.max(vw, vh / 0.5, vh * 1.5);
       ox = vw / 2 - s * 0.42; oy = vh / 2 - s * ((MARBLE.t + MARBLE.b) / 200);
     }
     square.style.width = s + 'px'; square.style.height = s + 'px';
@@ -502,6 +507,24 @@
     });
   }
 
+  // Open straight at a project's first page, with no slide-in, lift or page turn (from the house index).
+  function openAt(projectId) {
+    var list = (window.BOOK_CONTENT && window.BOOK_CONTENT.projects) || [];
+    var i = -1;
+    for (var k = 0; k < list.length; k++) if (list[k].id === projectId) i = k;
+    if (i < 0 || !flip) return false;
+    var page = tocStarts[i];
+    state = 'open';
+    catcher.hidden = true;
+    hint.classList.remove('is-on');
+    flip.turnToPage(page);
+    pose = { x: 0, y: 0, r: 0, k: 1, h: HELD };
+    controls.classList.add('is-on');
+    updateControls();
+    applyPose();
+    return true;
+  }
+
   function settleShut() {
     // the shut book goes back down onto the counter, smaller, at a slight angle
     state = 'landing';
@@ -720,29 +743,35 @@
   });
 
   var rt = null;
-  window.addEventListener('resize', function () {
-    clearTimeout(rt);
-    rt = setTimeout(function () {
+  function relayout() {
+      if (!G) return;
       var was = flip ? flip.getCurrentPageIndex() : 0;
       var oldPortrait = G.portrait;
       layout();
       initFlip(state === 'open' ? was : 0);
       if (state === 'closed' || state === 'arriving') { var e = restClosed(); pose.x = e.x; pose.y = e.y; pose.r = e.r; pose.k = e.k; }
       applyPose();
-    }, 180);
-  });
+  }
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(relayout, 180); });
 
   // ---------- embedded in the house (index.html opens this page in a frame over the kitchen) ----------
   var EMBED = /[?&]embed=1/.test(location.search) && window.parent !== window;
+  var HOUSE = null;   // where the house draws the counter frame, when we sit on top of it
   var toHouse = function (type) { try { window.parent.postMessage({ source: 'counter-book', type: type }, location.origin); } catch (e) {} };
-  var startWanted = !EMBED, armed = null;
+  var startWanted = !EMBED, armed = null, startProject = null;
   if (EMBED) {
     document.documentElement.classList.add('embedded');
     var back = document.querySelector('.back-link');
     if (back) back.addEventListener('click', function (e) { e.preventDefault(); toHouse('close'); });
     window.addEventListener('message', function (e) {
       if (e.origin !== location.origin || !e.data || e.data.source !== 'house') return;
-      if (e.data.type === 'start') { startWanted = true; if (armed) { var a = armed; armed = null; a(); } }
+      if (e.data.type === 'geom') {
+        // the house shows the walk's last frame behind us: use it as the counter
+        HOUSE = e.data.rect;
+        document.documentElement.classList.add('on-house');
+        relayout();
+      }
+      if (e.data.type === 'start') { startWanted = true; startProject = e.data.project || null; if (armed) { var a = armed; armed = null; a(); } }
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' || loose) return;
@@ -768,6 +797,10 @@
     var go = function () {
       var run = function () {
         scene.style.opacity = '1';
+        if (startProject && openAt(startProject)) {
+          try { $('ctl-next').focus({ preventScroll: true }); } catch (er) {}
+          return;
+        }
         setTimeout(function () { arrive(); try { catcher.focus({ preventScroll: true }); } catch (er) {} }, 450);
       };
       if (startWanted) run(); else armed = run;

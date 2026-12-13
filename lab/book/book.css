@@ -179,8 +179,8 @@ button { font: inherit; }
   position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0;
   background-repeat: no-repeat; background-size: var(--ls) var(--ls);
 }
-.page-light { background-image: url('img/lightmap.webp'); mix-blend-mode: multiply; }
-.page-glow { background-image: url('img/glow.webp'); mix-blend-mode: screen; }
+.page-light { background-image: url('img/lightmap.webp?v=2'); mix-blend-mode: multiply; }
+.page-glow { background-image: url('img/glow.webp?v=2'); mix-blend-mode: screen; }
 .page.side-l .page-light, .page.side-l .page-glow { background-position: var(--bpl); }
 .page.side-r .page-light, .page.side-r .page-glow { background-position: var(--bpr); }
 .book.lit-pages .page-light { opacity: .74; }
@@ -188,3 +188,4 @@ button { font: inherit; }
 
 /* embedded in the house: the walk's last frame shows through until the counter fades in */
 html.embedded, html.embedded body { background: transparent; }
+html.on-house .scene { display: none; }

@@ -1894,6 +1894,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  document.querySelectorAll('.kitchen-index-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (isScrollLocked && (!isKitchenBlogOpen || !isKitchenBlogOpen())) return;
+      openKitchenBlog({ project: btn.dataset.project });
+    });
+  });
+
   const contactIntroBtn = document.getElementById('contact-intro-btn');
   if (contactIntroBtn) {
     contactIntroBtn.addEventListener('click', (e) => {
@@ -2222,7 +2230,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // The case studies live in a book on the counter (lab/book/), shown in a frame over the room.
   // The frame starts loading as the walk to the counter begins, waits there, and the book slides
   // in once the walk ends; the Loading pill covers any wait. Closing removes the frame.
-  const BOOK_SRC = 'lab/book/?embed=1';
+  const BOOK_SRC = 'lab/book/?embed=1&v=2';
   let bookFrame = null;
   let bookReady = null;        // resolves when the book page has its counter and fonts
   let bookReadyResolve = null;
@@ -2236,12 +2244,33 @@ document.addEventListener('DOMContentLoaded', () => {
     bookFrame.src = BOOK_SRC;
     kitchenBlogStage.appendChild(bookFrame);
   }
+  // Where the room canvas draws its current frame (cover fit), in viewport pixels. After the walk to
+  // the counter the book sits straight on that frame, so the counter never changes under it.
+  function counterFrameRect() {
+    const canvas = getActiveCanvas();
+    const img = currentActiveFrameImg;
+    if (!canvas || !img || !img.naturalWidth) return null;
+    const r = canvas.getBoundingClientRect();
+    const ir = img.naturalWidth / img.naturalHeight, cr = r.width / r.height;
+    const w = cr > ir ? r.width : r.height * ir;
+    const h = cr > ir ? r.width / ir : r.height;
+    return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+  }
+  function bookSendGeom() {
+    if (!bookFrame || !counterAtTable) return;
+    const rect = counterFrameRect();
+    if (!rect) return;
+    try { bookFrame.contentWindow.postMessage({ source: 'house', type: 'geom', rect }, window.location.origin); } catch (e) {}
+  }
+  window.addEventListener('resize', () => { if (bookFrame) setTimeout(bookSendGeom, 60); });
   function bookShow() {
     bookPrepare();
     withLoader(Promise.race([bookReady, new Promise((r) => setTimeout(r, 20000))])).then(() => {
       if (!bookFrame) return;
+      bookSendGeom();
       bookFrame.classList.add('is-shown');
-      try { bookFrame.contentWindow.postMessage({ source: 'house', type: 'start' }, window.location.origin); } catch (e) {}
+      try { bookFrame.contentWindow.postMessage({ source: 'house', type: 'start', project: bookStartProject }, window.location.origin); } catch (e) {}
+      bookStartProject = null;
       try { bookFrame.focus(); } catch (e) {}
     });
   }
@@ -2261,8 +2290,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let kitchenFocusTrap = null;
   let kitchenOpener = null;
+  let bookStartProject = null;   // set by the kitchen index: open the book straight at this project
   function openKitchenBlog(opts) {
-    if (!(opts && opts.atCounter)) kitchenOpener = document.activeElement;
+    if (!(opts && opts.atCounter)) {
+      kitchenOpener = document.activeElement;
+      bookStartProject = (opts && opts.project) || null;
+    }
     if (!kitchenBlogStage) return;
     bookPrepare();   // start loading the book while we walk to the counter
     const fromHistory = !!(opts && opts.fromHistory === true);
