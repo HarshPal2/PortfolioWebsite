@@ -4105,3 +4105,12 @@ html.is-transition-loading * { cursor: progress !important; }
   #kitchen-article-canvas .kb-snapshot{grid-template-columns:repeat(2,minmax(0,1fr))}
   #kitchen-article-canvas .kb-decisions{grid-template-columns:1fr}
 }
+
+/* ---- Case-study book (lab/book/) shown in a frame over the counter ---- */
+#kitchen-blog-stage.book-mode { background: transparent; }
+#kitchen-blog-stage.book-mode > :not(.book-frame) { display: none !important; }
+#kitchen-blog-stage .book-frame {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent;
+  opacity: 0; transition: opacity .45s ease; color-scheme: normal;
+}
+#kitchen-blog-stage .book-frame.is-shown { opacity: 1; }

@@ -185,3 +185,6 @@ button { font: inherit; }
 .page.side-r .page-light, .page.side-r .page-glow { background-position: var(--bpr); }
 .book.lit-pages .page-light { opacity: .74; }
 .book.lit-pages .page-glow { opacity: .16; }
+
+/* embedded in the house: the walk's last frame shows through until the counter fades in */
+html.embedded, html.embedded body { background: transparent; }

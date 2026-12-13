@@ -732,6 +732,25 @@
     }, 180);
   });
 
+  // ---------- embedded in the house (index.html opens this page in a frame over the kitchen) ----------
+  var EMBED = /[?&]embed=1/.test(location.search) && window.parent !== window;
+  var toHouse = function (type) { try { window.parent.postMessage({ source: 'counter-book', type: type }, location.origin); } catch (e) {} };
+  var startWanted = !EMBED, armed = null;
+  if (EMBED) {
+    document.documentElement.classList.add('embedded');
+    var back = document.querySelector('.back-link');
+    if (back) back.addEventListener('click', function (e) { e.preventDefault(); toHouse('close'); });
+    window.addEventListener('message', function (e) {
+      if (e.origin !== location.origin || !e.data || e.data.source !== 'house') return;
+      if (e.data.type === 'start') { startWanted = true; if (armed) { var a = armed; armed = null; a(); } }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || loose) return;
+      if (state === 'open') { closeBook(); return; }
+      if (state === 'closed' || state === 'away') toHouse('close');
+    });
+  }
+
   // ---------- go ----------
   function start() {
     layout();
@@ -740,15 +759,20 @@
     var scene = document.getElementById('scene');
     scene.style.opacity = '0';
     scene.style.transition = 'opacity .5s ease';
-    var reveal = function () { scene.style.opacity = '1'; };
-    if (counter.complete && counter.naturalWidth) reveal();
-    else { counter.addEventListener('load', reveal, { once: true }); counter.addEventListener('error', reveal, { once: true }); }
     initFlip(0);
     var e = restClosed();
     pose = { x: e.x, y: -(G.top + G.ph * 1.2), r: 21, h: 1, k: e.k };
     applyPose();
-    // give the counter a moment, then slide the book in
-    var go = function () { setTimeout(arrive, 450); };
+    // once the counter has arrived: show it, then slide the book in. Embedded, wait for the house
+    // to say the walk to the counter has finished.
+    var go = function () {
+      var run = function () {
+        scene.style.opacity = '1';
+        setTimeout(function () { arrive(); try { catcher.focus({ preventScroll: true }); } catch (er) {} }, 450);
+      };
+      if (startWanted) run(); else armed = run;
+      if (EMBED) toHouse('ready');
+    };
     if (counter.complete && counter.naturalWidth) go(); else { counter.addEventListener('load', go, { once: true }); counter.addEventListener('error', go, { once: true }); }
   }
   // load every face the pages use before measuring them (the caption font is otherwise only fetched on first use)

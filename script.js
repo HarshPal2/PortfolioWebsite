@@ -2218,11 +2218,53 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // --- The case-study book -----------------------------------------------------
+  // The case studies live in a book on the counter (lab/book/), shown in a frame over the room.
+  // The frame starts loading as the walk to the counter begins, waits there, and the book slides
+  // in once the walk ends; the Loading pill covers any wait. Closing removes the frame.
+  const BOOK_SRC = 'lab/book/?embed=1';
+  let bookFrame = null;
+  let bookReady = null;        // resolves when the book page has its counter and fonts
+  let bookReadyResolve = null;
+  function bookPrepare() {
+    if (bookFrame || !kitchenBlogStage) return;
+    kitchenBlogStage.classList.add('book-mode');
+    bookReady = new Promise((res) => { bookReadyResolve = res; });
+    bookFrame = document.createElement('iframe');
+    bookFrame.className = 'book-frame';
+    bookFrame.title = 'Case studies: a book on the kitchen counter';
+    bookFrame.src = BOOK_SRC;
+    kitchenBlogStage.appendChild(bookFrame);
+  }
+  function bookShow() {
+    bookPrepare();
+    withLoader(Promise.race([bookReady, new Promise((r) => setTimeout(r, 20000))])).then(() => {
+      if (!bookFrame) return;
+      bookFrame.classList.add('is-shown');
+      try { bookFrame.contentWindow.postMessage({ source: 'house', type: 'start' }, window.location.origin); } catch (e) {}
+      try { bookFrame.focus(); } catch (e) {}
+    });
+  }
+  function bookRemove() {
+    if (!bookFrame) return;
+    const f = bookFrame;
+    bookFrame = null; bookReady = null; bookReadyResolve = null;
+    f.remove();
+    if (kitchenBlogStage) kitchenBlogStage.classList.remove('book-mode');
+  }
+  window.addEventListener('message', (e) => {
+    if (e.origin !== window.location.origin || !e.data || e.data.source !== 'counter-book') return;
+    if (!bookFrame || e.source !== bookFrame.contentWindow) return;
+    if (e.data.type === 'ready' && bookReadyResolve) bookReadyResolve();
+    if (e.data.type === 'close') closeKitchenBlog();
+  });
+
   let kitchenFocusTrap = null;
   let kitchenOpener = null;
   function openKitchenBlog(opts) {
     if (!(opts && opts.atCounter)) kitchenOpener = document.activeElement;
     if (!kitchenBlogStage) return;
+    bookPrepare();   // start loading the book while we walk to the counter
     const fromHistory = !!(opts && opts.fromHistory === true);
     if (!fromHistory && !(opts && opts.atCounter) && !isKitchenBlogOpen() && shouldWalkToCounter()) {
       if (counterBusy) return;
@@ -2246,6 +2288,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     kitchenBlogStage.classList.add('is-open');
     kitchenBlogStage.setAttribute('aria-hidden', 'false');
+    bookShow();
 
     // One entry per opening: skip when history already represents the open Blog
     // (Forward, reload, repeated open triggers).
@@ -2276,9 +2319,11 @@ document.addEventListener('DOMContentLoaded', () => {
       floatingWindow.classList.add('is-retracting');
     }
 
+    if (bookFrame) bookFrame.classList.remove('is-shown');   // fade the book out with the stage
     setTimeout(() => {
       kitchenBlogStage.classList.remove('is-open');
       kitchenBlogStage.setAttribute('aria-hidden', 'true');
+      bookRemove();
       if (kitchenFocusTrap) kitchenFocusTrap.release();
       if (floatingWindow) {
         floatingWindow.classList.remove('is-retracting');
