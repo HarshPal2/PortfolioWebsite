@@ -1294,14 +1294,13 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'living',
       label: 'Projects',
       shape: 'polygon',
-      // the open door on the left (bounds: % of the room image; points: % of the bounds)
       bounds: Object.freeze({
-        left: '12.50%',
-        top: '40.60%',
-        width: '8.30%',
-        height: '30.40%'
+        left: '8%',
+        top: '18%',
+        width: '24%',
+        height: '62%'
       }),
-      polygon: '0.0,0.0 98.8,3.9 100.0,88.2 2.4,100.0',
+      polygon: '22,36 52,39 52,78 22,85',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1321,14 +1320,13 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'living',
       label: 'Contact Me',
       shape: 'polygon',
-      // the door on the right (bounds: % of the room image; points: % of the bounds)
       bounds: Object.freeze({
-        left: '83.50%',
-        top: '38.70%',
-        width: '9.80%',
-        height: '31.10%'
+        left: '82.3%',
+        top: '42.5%',
+        width: '9.4%',
+        height: '27.9%'
       }),
-      polygon: '0.0,10.0 98.0,0.0 100.0,100.0 3.1,93.9',
+      polygon: '16,0 105,-8 105,102 18,88',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
