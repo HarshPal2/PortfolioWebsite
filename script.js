@@ -1294,14 +1294,14 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'living',
       label: 'Projects',
       shape: 'polygon',
-      // the open door on the left (points: % of the room image)
+      // the open door on the left (bounds: % of the room image; points: % of the bounds)
       bounds: Object.freeze({
-        left: '0%',
-        top: '0%',
-        width: '100%',
-        height: '100%'
+        left: '12.50%',
+        top: '40.60%',
+        width: '8.30%',
+        height: '30.40%'
       }),
-      polygon: '12.5,40.6 20.7,41.8 20.8,67.4 12.7,71.0',
+      polygon: '0.0,0.0 98.8,3.9 100.0,88.2 2.4,100.0',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1321,14 +1321,14 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'living',
       label: 'Contact Me',
       shape: 'polygon',
-      // the door on the right (points: % of the room image)
+      // the door on the right (bounds: % of the room image; points: % of the bounds)
       bounds: Object.freeze({
-        left: '0%',
-        top: '0%',
-        width: '100%',
-        height: '100%'
+        left: '83.50%',
+        top: '38.70%',
+        width: '9.80%',
+        height: '31.10%'
       }),
-      polygon: '83.5,41.8 93.1,38.7 93.3,69.8 83.8,67.9',
+      polygon: '0.0,10.0 98.0,0.0 100.0,100.0 3.1,93.9',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1349,13 +1349,14 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'bedroom',
       label: 'PC',
       shape: 'polygon',
+      // the monitor's display (bounds: % of the room image; points: % of the bounds)
       bounds: Object.freeze({
-        left: '39.8%',
-        top: '49.0%',
-        width: '6.8%',
-        height: '4.6%'
+        left: '37.00%',
+        top: '49.30%',
+        width: '5.80%',
+        height: '3.60%'
       }),
-      polygon: '2,20 85,20 88,88 2,94',
+      polygon: '0.0,2.8 98.3,0.0 100.0,91.7 0.0,100.0',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1375,14 +1376,14 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'office',
       label: 'Contact Me',
       shape: 'polygon',
-      // the standing figure and its glow (points: % of the room image)
+      // the white standing figure, traced tight (bounds: % of the room image; points: % of the bounds)
       bounds: Object.freeze({
-        left: '0%',
-        top: '0%',
-        width: '100%',
-        height: '100%'
+        left: '55.10%',
+        top: '45.30%',
+        width: '5.00%',
+        height: '12.80%'
       }),
-      polygon: '56.6,45.2 58.2,44.2 61.2,44.1 62.5,45.2 62.8,48.1 63.3,51.2 63.0,57.0 59.4,58.3 55.3,58.0 55.0,53.1 55.3,48.7 56.4,47.8 56.5,46.5',
+      polygon: '30.0,7.0 36.0,1.6 46.0,0.0 54.0,3.9 52.0,15.6 64.0,25.8 86.0,33.6 100.0,46.1 98.0,68.8 92.0,81.3 86.0,100.0 62.0,99.2 28.0,91.4 8.0,90.6 0.0,70.3 0.0,46.1 6.0,28.9 28.0,23.4 34.0,19.5 34.0,13.3',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1400,14 +1401,14 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'kitchen',
       label: 'Case Study',
       shape: 'polygon',
-      // the top of the island counter (points: % of the room image)
+      // the top of the island counter (bounds: % of the room image; points: % of the bounds)
       bounds: Object.freeze({
-        left: '0%',
-        top: '0%',
-        width: '100%',
-        height: '100%'
+        left: '42.80%',
+        top: '56.50%',
+        width: '25.90%',
+        height: '4.60%'
       }),
-      polygon: '42.8,60.0 53.4,57.3 59.3,56.5 68.7,57.1 68.5,58.2 55.4,61.1 43.1,60.7',
+      polygon: '0.0,76.1 40.9,17.4 63.7,0.0 100.0,13.0 99.2,37.0 48.6,100.0 1.2,91.3',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ff7a18',

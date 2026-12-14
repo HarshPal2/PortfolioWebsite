@@ -1366,15 +1366,15 @@ html.is-transition-loading * { cursor: progress !important; }
 :root {
   /* Configurable Timing & Pulse Parameters */
   --interactable-glow-duration: 1.65s;     /* Breathing cycle: 1.5–1.8s */
-  --interactable-glow-min-opacity: 0.32;   /* Min idle intensity: 30–35% */
-  --interactable-glow-max-opacity: 0.68;   /* Max idle intensity: 65–70% */
+  --interactable-glow-min-opacity: 0.62;   /* Min idle intensity: outline always readable */
+  --interactable-glow-max-opacity: 0.92;   /* Max idle intensity */
   --interactable-glow-hover-opacity: 0.95; /* Hover intensity */
 
   /* Configurable Visual Aesthetics: Ambient Architectural Bloom */
   --interactable-glow-stroke: rgba(255, 255, 255, 0.92);  /* Luminous boundary stroke */
   --interactable-glow-stroke-width: 2px;                  /* Non-scaling edge width */
   --interactable-glow-fill: rgba(255, 255, 255, 0.06);    /* Soft interior bleed */
-  --interactable-glow-blur: 1px;                          /* Feathered edge softness */
+  --interactable-glow-blur: 0.3px;                        /* Feathered edge softness */
   --interactable-glow-bloom: rgba(255, 255, 255, 0.65);   /* Radiant ambient light */
 }
 
