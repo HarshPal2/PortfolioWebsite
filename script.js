@@ -94,6 +94,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (evictCandidates.length > 0) {
       const toEvict = evictCandidates[0];
+      // Free the evicted frames' downloaded bytes and GPU bitmaps right away.
+      if (window.GpuFrames) window.GpuFrames.releaseFrames(frameCache[toEvict]);
       delete frameCache[toEvict];
       delete cacheAccessTimes[toEvict];
     }
@@ -110,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const start = seq.start || 1;
     for (let i = 0; i < seq.count; i++) {
       const frameNum = start + i;
-      const img = new Image();
+      const img = window.GpuFrames ? window.GpuFrames.createFrame() : new Image();
       const baseSrc = `${seq.folder}${seq.prefix}${pad4(frameNum)}`;
       img._targetSrc = `${baseSrc}${imgExt}`;
       frames.push(img);
@@ -285,7 +287,11 @@ document.addEventListener('DOMContentLoaded', () => {
           this._pump();
         };
 
-        if (typeof img.decode === 'function') {
+        const downloaded = window.GpuFrames && window.GpuFrames.whenLoaded(img);
+        if (downloaded) {
+          // Download only; frames are decoded just ahead of playback so GPU memory stays bounded.
+          downloaded.then(onDone, onDone);
+        } else if (typeof img.decode === 'function') {
           img.decode().then(onDone).catch(onDone);
         } else {
           img.addEventListener('load', onDone, { once: true });
@@ -382,6 +388,8 @@ document.addEventListener('DOMContentLoaded', () => {
       // This loads rapidly in 1.5 - 2.5s and delivers a perfectly smooth startup
       const BUFFER_COUNT = 18;
       const bufferFrames = entranceFrames.slice(0, BUFFER_COUNT);
+      // Decode the opening frames off the main thread as soon as they arrive, so the intro starts smoothly.
+      if (window.GpuFrames) window.GpuFrames.prefetch(entranceFrames, 0, BUFFER_COUNT - 1, 1, 8);
 
       const criticalItems = [
         ...bufferFrames,
@@ -450,8 +458,19 @@ document.addEventListener('DOMContentLoaded', () => {
   function drawFrameToCanvas(canvas, img) {
     if (!canvas || !img) return;
     currentActiveFrameImg = img;
+    if (window.GpuFrames) window.GpuFrames.setActiveFrame(img);
 
     if (img.naturalWidth === 0) return;
+
+    const source = window.GpuFrames ? window.GpuFrames.drawSource(img) : img;
+    if (!source) {
+      // Downloaded but not decoded yet: decode off the main thread, then draw it if it is still
+      // the frame that should be on screen. The canvas keeps its previous picture meanwhile.
+      img.decode().then(() => {
+        if (currentActiveFrameImg === img && window.GpuFrames.drawSource(img)) drawFrameToCanvas(canvas, img);
+      }).catch(() => {});
+      return;
+    }
 
     const targetWidth = canvas.clientWidth || Math.round(window.innerWidth * 1.1);
     const targetHeight = canvas.clientHeight || Math.round(window.innerHeight * 1.1);
@@ -481,7 +500,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // No clearRect: every frame covers the whole canvas, so the previous frame stays visible if a draw
     // comes up empty (frame not decoded yet) instead of the canvas flashing transparent.
-    ctx.drawImage(img, offsetX, offsetY, drawWidth, drawHeight);
+    ctx.drawImage(source, offsetX, offsetY, drawWidth, drawHeight);
     // From the first real frame on, the placeholder picture behind the canvas (the room the page was
     // opened on) is no longer correct, so it is removed; it must never show through mid-animation.
     if (!canvasLive) {
@@ -641,7 +660,10 @@ document.addEventListener('DOMContentLoaded', () => {
     releaseHold = () => { if (holding) { holding = false; TransitionLoader.hide(); } };
     const step = startIdx <= endIdx ? 1 : -1;
     const frameInterval = 1000 / 24; // 24 FPS = 41.67ms per frame
+    const DECODE_AHEAD = 10; // frames decoded off the main thread ahead of the playhead (~0.4s)
+    const GF = window.GpuFrames;
     let lastTime = performance.now();
+    if (GF) GF.prefetch(frames, startIdx, endIdx, step, DECODE_AHEAD);
 
     function animate(now) {
       const delta = now - lastTime;
@@ -649,7 +671,8 @@ document.addEventListener('DOMContentLoaded', () => {
         lastTime = now - (delta % frameInterval);
 
         const img = frames[currentIdx];
-        if (img && img.naturalWidth > 0) {
+        if (GF) GF.prefetch(frames, currentIdx + step, endIdx, step, DECODE_AHEAD);
+        if (GF ? GF.isDrawable(img) : (img && img.naturalWidth > 0)) {
           if (holding) { holding = false; TransitionLoader.hide(); }
           drawFrameToCanvas(canvas, img);
 
@@ -663,8 +686,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
           }
           currentIdx += step;
-        } else if (img && !img.complete) {
-          // If this frame is still downloading, hold current canvas display and wait for it
+        } else if (img && (!img.complete || (img._isGpuFrame && img.naturalWidth > 0))) {
+          // If this frame is still downloading (or decoding), hold current canvas display and wait for it
           if (!img.src && img._targetSrc) {
             img.src = img._targetSrc;
           }
@@ -674,8 +697,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const onReady = () => {
               img._loadWaiting = false;
             };
-            img.addEventListener('load', onReady, { once: true });
-            img.addEventListener('error', onReady, { once: true });
+            if (img._isGpuFrame) {
+              img.decode().then(onReady, onReady);
+            } else {
+              img.addEventListener('load', onReady, { once: true });
+              img.addEventListener('error', onReady, { once: true });
+            }
           } else if (img._waitStartTime && (performance.now() - img._waitStartTime > FRAME_STALL_MS)) {
             // This frame has not arrived for a long time (stalled connection): move on rather than
             // freeze for ever. Until then the last frame stays on screen with the Loading pill.
