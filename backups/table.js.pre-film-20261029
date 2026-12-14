@@ -1,0 +1,471 @@
+/* ==========================================================================
+   Kitchen case study: marble-table mode (desktop, GluSight only)
+   - The top-down kitchen table (Media/KitchenScene_clear.avif) fills the screen.
+   - The case-study text scrolls inside the middle of the marble, with no panel behind it.
+   - Ordinary visuals are lifted out of the text and shown as cards beside the
+     cups (left) and the jars (right), with a line drawn from the object.
+   - "Centre" visuals (the three interview groups) bring the three jars into the
+     middle of the text area in a stop-motion step, with the data shown above them.
+
+   STOP-MOTION FRAMES (to drop in later)
+   The jar move is a placeholder that steps cut-out jars across the table.
+   When the rendered frames are ready, set before this file loads:
+     window.KB_JAR_FRAMES = {
+       out:  ['Media/KitchenJars/out_01.webp', ...],   // jars leaving their spot -> centre
+       back: ['Media/KitchenJars/back_01.webp', ...],  // centre -> back home
+       fps: 10,
+       // where each jar ends up, in % of the 1920x1920 scene (centre of the jar)
+       targets: [[x1, y1], [x2, y2], [x3, y3]]
+     };
+   Each frame is a full 1920x1920 image with transparency (the table is drawn
+   underneath). When frames are present the cut-out jars are hidden while they play.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var stage = document.getElementById('kitchen-blog-stage');
+  var win = document.getElementById('floating-project-window');
+  var body = document.getElementById('kb-window-body');
+  var main = document.getElementById('content-body-scrollable');
+  var article = document.getElementById('kitchen-article-canvas');
+  if (!stage || !win || !body || !main || !article) return;
+
+  var mq = window.matchMedia ? window.matchMedia('(min-width: 901px)') : { matches: true, addListener: function () {} };
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Scene geometry, in % of the square 1920x1920 render
+  var MARBLE = { l: 0, t: 22.9, r: 89.9, b: 77.0 };
+  var COL = { l: 22.0, r: 63.4 };                    // text column (inside the marble)
+  var CUPS = { x: 13.0, y: 48.5 };                   // line origin for the left cards
+  var JARS_ORIGIN = { x: 79.0, y: 40.0 };            // line origin for the right cards
+  // Each jar: 'home' = cut-out with its cast shadow (sits exactly on the render),
+  // 'body' = round jar only, used while it moves (shadow added in CSS).
+  var JARS = [
+    { home: { src: 'Media/KitchenTable/kitchen_jar1.webp', l: 74.688, t: 25.521, w: 15.417, h: 8.75 },
+      src: 'Media/KitchenTable/kitchen_jar1_body.webp', l: 78.646, t: 24.896, w: 9.375, h: 9.375 },
+    { home: { src: 'Media/KitchenTable/kitchen_jar2.webp', l: 70.833, t: 33.646, w: 19.271, h: 12.812 },
+      src: 'Media/KitchenTable/kitchen_jar2_body.webp', l: 74.583, t: 34.167, w: 9.583, h: 9.583 },
+    { home: { src: 'Media/KitchenTable/kitchen_jar3.webp', l: 80.938, t: 44.844, w: 8.385, h: 7.812 },
+      src: 'Media/KitchenTable/kitchen_jar3_body.webp', l: 80.521, t: 44.375, w: 8.958, h: 8.958 }
+  ];
+  var CUPS_IMG = { src: 'Media/KitchenTable/kitchen_cups.webp', l: 0.833, t: 40.365, w: 25.417, h: 16.406 };
+
+  // What the jars carry when they come to the middle (from the three interviews)
+  var JAR_DATA = [
+    { title: 'Type 1', lines: ['Stress when glucose runs high', 'Panic during lows, especially outdoors', 'Checks every night', 'Re-checks to see the direction'] },
+    { title: 'Type 2', lines: ['Worrying seemed to push sugar up', 'Dizziness from lows, keeps a toffee', 'Trusts the lab over the meter'] },
+    { title: 'Prediabetes', lines: ['Used to worry, less so now', 'Has never checked at night'] }
+  ];
+
+  // Visual blocks that move out of the text into the side cards (document order)
+  var VISUAL_SELECTOR = [
+    '.kb-hero-img-wrap', '.kb-system-hero-wrap', '.kb-feature-asset-wrap', '.kb-sketch-row',
+    '.kb-process-visual-col', '.kb-banner-full-wrap', '.kb-themes-canvas-art', '.kb-reflection-visual-col'
+  ].join(',');
+
+  var active = false, built = false;
+  var scene, square, svg, lineL, lineR, panelL, panelR, labelsWrap, jarEls = [], jarHomeEls = [], cupsEl, frameImg;
+  var groups = [], markers = [], jarStage = null;
+  var geo = null;
+  var jarState = 'home', jarBusy = false, jarQueued = null, jarTimer = null;
+  var shownL = -1, shownR = -1;
+  var tabsHome = null;
+
+  function el(tag, cls, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // ---------- build once ----------
+  function build() {
+    if (built) return;
+    built = true;
+
+    scene = el('div', 'kb-table-scene');
+    scene.setAttribute('aria-hidden', 'true');
+    square = el('div', 'kb-table-square', scene);
+    var base = el('img', 'kb-table-base', square);
+    base.src = 'Media/KitchenScene_clear.avif';
+    base.alt = '';
+    base.decoding = 'async';
+
+    cupsEl = el('img', 'kb-table-obj', square);
+    cupsEl.src = CUPS_IMG.src; cupsEl.alt = '';
+    place(cupsEl, CUPS_IMG);
+
+    JARS.forEach(function (j) {
+      var hm = el('img', 'kb-table-obj', square);
+      hm.src = j.home.src; hm.alt = '';
+      place(hm, j.home);
+      jarHomeEls.push(hm);
+      var im = el('img', 'kb-table-obj kb-table-jar', square);
+      im.src = j.src; im.alt = '';
+      place(im, j);
+      im.hidden = true;
+      jarEls.push(im);
+    });
+
+    frameImg = el('img', 'kb-table-frame', square);
+    frameImg.alt = '';
+    frameImg.hidden = true;
+
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'kb-table-lines');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    lineL = document.createElementNS(svg.namespaceURI, 'polyline');
+    lineR = document.createElementNS(svg.namespaceURI, 'polyline');
+    [lineL, lineR].forEach(function (l) { l.setAttribute('pathLength', '1'); svg.appendChild(l); });
+    square.appendChild(svg);
+
+    win.insertBefore(scene, win.firstChild);
+
+    panelL = el('div', 'kb-table-panel kb-table-panel-left', win);
+    panelR = el('div', 'kb-table-panel kb-table-panel-right', win);
+    [panelL, panelR].forEach(function (p) { p.setAttribute('aria-hidden', 'true'); });
+
+    labelsWrap = el('div', 'kb-jar-labels', win);
+    labelsWrap.setAttribute('aria-hidden', 'true');
+    JAR_DATA.forEach(function (d) {
+      var c = el('div', 'kb-jar-label', labelsWrap);
+      el('div', 'kb-jar-label-title', c).textContent = d.title;
+      var ul = el('ul', '', c);
+      d.lines.forEach(function (t) { el('li', '', ul).textContent = t; });
+    });
+
+    // Visual groups -> markers in the text flow
+    var found = article.querySelectorAll(VISUAL_SELECTOR);
+    [].forEach.call(found, function (g) {
+      if (g.closest('.kb-tv-src') && g.closest('.kb-tv-src') !== g) return;
+      var imgs = g.tagName === 'IMG' ? [g] : [].slice.call(g.querySelectorAll('img'));
+      if (!imgs.length) return;
+      var caps = [].slice.call(g.querySelectorAll('.kb-caption-sub, figcaption'));
+      var items = imgs.map(function (im, k) {
+        var fig = im.closest('figure');
+        var cap = fig ? fig.querySelector('figcaption') : null;
+        return { src: im.getAttribute('src'), alt: im.getAttribute('alt') || '', cap: cap ? cap.textContent.trim() : (imgs.length === 1 && caps[0] ? caps[0].textContent.trim() : '') };
+      });
+      g.classList.add('kb-tv-src');
+      var m = document.createElement('span');
+      m.className = 'kb-tv-marker';
+      m.setAttribute('aria-hidden', 'true');
+      g.parentNode.insertBefore(m, g);
+      var idx = groups.length;
+      groups.push({ items: items, side: idx % 2 === 0 ? 'R' : 'L', marker: m });
+      markers.push(m);
+    });
+
+    // Centre visual: the three interview groups on the jars
+    var list = article.querySelector('.kb-interview-block .kb-int-list');
+    if (list) {
+      jarStage = document.createElement('div');
+      jarStage.className = 'kb-jar-stage';
+      var sr = el('div', 'kb-sr-only', jarStage);
+      sr.textContent = JAR_DATA.map(function (d) { return d.title + ': ' + d.lines.join('; ') + '.'; }).join(' ');
+      list.parentNode.insertBefore(jarStage, list);
+    }
+
+    main.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', function () { if (active) { layout(); onScroll(); } });
+  }
+
+  function place(img, b) {
+    img.style.left = b.l + '%'; img.style.top = b.t + '%';
+    img.style.width = b.w + '%'; img.style.height = b.h + '%';
+  }
+
+  // ---------- layout ----------
+  function layout() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var s = Math.max(vw, vh), ox = (vw - s) / 2, oy = (vh - s) / 2;
+    square.style.width = s + 'px'; square.style.height = s + 'px';
+    square.style.left = ox + 'px'; square.style.top = oy + 'px';
+
+    var header = win.querySelector('.kb-header-bar');
+    var hb = header ? header.getBoundingClientRect().bottom : 0;
+    function X(p) { return ox + s * p / 100; }
+    function Y(p) { return oy + s * p / 100; }
+
+    var pad = Math.max(18, s * 0.012);
+    var colTop = Math.max(Y(MARBLE.t) + pad, hb + 14);
+    var colBot = Math.min(Y(MARBLE.b) - pad, vh - 14);
+    var colL = X(COL.l), colR = X(COL.r);
+    main.style.left = colL + 'px';
+    main.style.top = colTop + 'px';
+    main.style.width = (colR - colL) + 'px';
+    main.style.height = Math.max(200, colBot - colTop) + 'px';
+
+    // Side cards
+    var lL = Math.max(12, X(1.6)), lR = colL - Math.max(18, s * 0.012);
+    var lT = Math.max(Y(58.5), hb + 14), lB = Math.min(Y(76), vh - 16);
+    setBox(panelL, lL, lT, lR - lL, lB - lT);
+    var rL = colR + Math.max(22, s * 0.014), rR = Math.min(vw - 14, X(97));
+    var rT = Math.max(Y(55.5), hb + 14), rB = Math.min(Y(76.5), vh - 16);
+    setBox(panelR, rL, rT, rR - rL, rB - rT);
+    panelL.style.setProperty('--ph', Math.max(0, lB - lT) + 'px');
+    panelR.style.setProperty('--ph', Math.max(0, rB - rT) + 'px');
+
+    // Sections rail on the floor to the right of the marble
+    var rail = win.querySelector('.kb-rail-right[aria-label="Section Tabs"]');
+    if (rail) {
+      var railL = Math.min(X(MARBLE.r) + 12, vw - 64);
+      rail.style.left = railL + 'px';
+      rail.style.top = colTop + 'px';
+      rail.style.width = Math.max(52, vw - railL - 12) + 'px';
+      rail.classList.toggle('kb-rail-narrow', vw - railL < 150);
+    }
+
+    geo = { s: s, ox: ox, oy: oy, vw: vw, vh: vh, colL: colL, colR: colR, colTop: colTop, colBot: colBot,
+            lBox: [lL, lT, lR - lL, lB - lT], rBox: [rL, rT, rR - rL, rB - rT] };
+
+    if (jarStage) jarStage.style.height = Math.round((colBot - colTop) * 0.62) + 'px';
+    drawLine(lineL, panelL.classList.contains('is-on') ? 'L' : null);
+    drawLine(lineR, panelR.classList.contains('is-on') ? 'R' : null);
+    if (jarState === 'centre' && !jarBusy) setJarsAt(1, false);
+    placeLabels();
+  }
+
+  function setBox(e, l, t, w, h) {
+    e.style.left = l + 'px'; e.style.top = t + 'px';
+    e.style.width = Math.max(0, w) + 'px'; e.style.height = Math.max(0, h) + 'px';
+  }
+
+  function toSq(px, py) { return [(px - geo.ox) / geo.s * 100, (py - geo.oy) / geo.s * 100]; }
+
+  function drawLine(line, side) {
+    if (!geo) return;
+    if (!side) { line.setAttribute('points', ''); line.classList.remove('is-on'); return; }
+    var box = side === 'L' ? geo.lBox : geo.rBox;
+    var o = side === 'L' ? CUPS : JARS_ORIGIN;
+    var end = toSq(box[0] + box[2] / 2, box[1] - 6);
+    var mid = side === 'L' ? [o.x, end[1] - 2] : [o.x, end[1] - 2];
+    line.setAttribute('points', [o.x, o.y, mid[0], mid[1], end[0], mid[1], end[0], end[1]].join(' '));
+    line.classList.remove('is-on'); void line.getBBox; // restart draw
+    requestAnimationFrame(function () { line.classList.add('is-on'); });
+  }
+
+  // ---------- side cards ----------
+  function fillPanel(panel, g) {
+    panel.innerHTML = '';
+    if (!g) return;
+    var n = g.items.length;
+    var row = el('div', 'kb-magnet-row' + (n > 1 ? ' is-stack' : ''), panel);
+    g.items.forEach(function (it, k) {
+      var card = el('figure', 'kb-magnet', row);
+      card.style.setProperty('--tilt', (n > 1 ? [-3, 2, -1.5][k % 3] : [-1.2, 1.4, -0.6][(groups.indexOf(g)) % 3]) + 'deg');
+      var im = el('img', '', card);
+      im.src = it.src; im.alt = '';
+      if (it.cap && n === 1) el('figcaption', '', card).textContent = it.cap;
+    });
+    if (n > 1) {
+      var caps = g.items.map(function (it) { return it.cap; }).filter(Boolean);
+      if (caps.length) el('p', 'kb-magnet-note', panel).textContent = 'Sketches 1 – ' + n + ', in the order they were drawn';
+    }
+  }
+
+  function showGroup(side, gi) {
+    var panel = side === 'L' ? panelL : panelR;
+    var cur = side === 'L' ? shownL : shownR;
+    if (cur === gi) return;
+    if (side === 'L') shownL = gi; else shownR = gi;
+    if (gi < 0) { clearTimeout(panel._t); panel.classList.remove('is-on'); drawLine(side === 'L' ? lineL : lineR, null); return; }
+    panel.classList.remove('is-on');
+    clearTimeout(panel._t);
+    panel._t = setTimeout(function () {
+      fillPanel(panel, groups[gi]);
+      drawLine(side === 'L' ? lineL : lineR, side);
+      panel.classList.add('is-on');
+    }, reduceMotion ? 0 : 160);
+  }
+
+  // ---------- scroll ----------
+  var ticking = false;
+  function onScroll() {
+    if (!active || ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { ticking = false; update(); });
+  }
+
+  function update() {
+    if (!geo) return;
+    var mr = main.getBoundingClientRect();
+    var line = mr.top + mr.height * 0.55;
+
+    // Current visual on each side = the latest marker above the reading line
+    var lastL = -1, lastR = -1, sec = null;
+    for (var i = 0; i < groups.length; i++) {
+      var t = groups[i].marker.getBoundingClientRect().top;
+      if (t > line) break;
+      if (groups[i].side === 'L') lastL = i; else lastR = i;
+    }
+    // Only keep a card while its section is the one being read
+    var secs = article.querySelectorAll('.kb-spread');
+    var curSec = 0;
+    for (var k = 0; k < secs.length; k++) { if (secs[k].getBoundingClientRect().top <= mr.top + mr.height * 0.35) curSec = k; }
+    function inSec(gi) { return gi >= 0 && secs[curSec] && secs[curSec].contains(groups[gi].marker); }
+    if (!inSec(lastL)) lastL = -1;
+    if (!inSec(lastR)) lastR = -1;
+
+    // Jar centre stage
+    var wantCentre = false;
+    if (jarStage) {
+      var jr = jarStage.getBoundingClientRect();
+      var c = mr.top + mr.height / 2;
+      wantCentre = jr.top < c + mr.height * 0.18 && jr.bottom > c - mr.height * 0.18;
+    }
+    if (wantCentre) lastR = -1;   // the jars leave the right side
+
+    showGroup('L', lastL);
+    showGroup('R', lastR);
+    moveJars(wantCentre ? 'centre' : 'home');
+
+    if (typeof window.kbSetActiveSection === 'function') window.kbSetActiveSection(curSec);
+  }
+
+  // ---------- jars ----------
+  function homeOf(i) { var j = JARS[i]; return [j.l + j.w / 2, j.t + j.h / 2]; }
+  function targetOf(i) {
+    var F = window.KB_JAR_FRAMES;
+    if (F && F.targets && F.targets[i]) return F.targets[i];
+    var colMid = (geo.colTop + geo.colBot) / 2;
+    var y = toSq(0, colMid + (geo.colBot - geo.colTop) * 0.12)[1];
+    var xs = [0.2, 0.5, 0.8].map(function (f) { return toSq(geo.colL + (geo.colR - geo.colL) * f, 0)[0]; });
+    return [xs[i], y];
+  }
+
+  function setJarsAt(p, jitter) {
+    jarEls.forEach(function (im, i) {
+      var h = homeOf(i), t = targetOf(i), j = JARS[i];
+      var cx = h[0] + (t[0] - h[0]) * p, cy = h[1] + (t[1] - h[1]) * p;
+      im.style.left = (cx - j.w / 2) + '%';
+      im.style.top = (cy - j.h / 2) + '%';
+      var rot = jitter ? (Math.random() * 8 - 4) : 0;
+      var dx = jitter ? (Math.random() * 0.4 - 0.2) : 0;
+      im.style.transform = 'translate(' + dx + '%, 0) rotate(' + rot.toFixed(1) + 'deg)';
+    });
+  }
+
+  function setJarsHome(atHome) {
+    jarHomeEls.forEach(function (h) { h.hidden = !atHome; });
+    jarEls.forEach(function (b) { b.hidden = atHome; });
+  }
+
+  function moveJars(to) {
+    if (to === jarState && !jarBusy) return;
+    if (jarBusy) { jarQueued = to; return; }
+    if (to === jarState) return;
+    jarBusy = true;
+    if (to === 'home') labelsWrap.classList.remove('is-on');
+    var F = window.KB_JAR_FRAMES;
+    var frames = F && (to === 'centre' ? F.out : F.back);
+    var done = function () {
+      jarState = to; jarBusy = false;
+      if (to === 'centre') { placeLabels(); labelsWrap.classList.add('is-on'); }
+      if (jarQueued && jarQueued !== jarState) { var q = jarQueued; jarQueued = null; moveJars(q); }
+      else jarQueued = null;
+    };
+    if (reduceMotion) { setJarsAt(to === 'centre' ? 1 : 0, false); setJarsHome(to === 'home'); done(); return; }
+
+    if (frames && frames.length) {
+      // Rendered stop-motion frames
+      var fps = F.fps || 10, i = 0;
+      jarEls.forEach(function (im) { im.style.visibility = 'hidden'; });
+      jarHomeEls.forEach(function (im) { im.style.visibility = 'hidden'; });
+      frameImg.hidden = false;
+      (function step() {
+        frameImg.src = frames[i];
+        i++;
+        if (i < frames.length) { jarTimer = setTimeout(step, 1000 / fps); return; }
+        if (to === 'home') { frameImg.hidden = true; setJarsAt(0, false); setJarsHome(true); jarEls.concat(jarHomeEls).forEach(function (im) { im.style.visibility = ''; }); }
+        done();
+      })();
+      return;
+    }
+
+    // Placeholder: cut-out jars stepped across the table, about 9 frames per second
+    var STEPS = 9, k = 0;
+    setJarsHome(false);
+    (function step() {
+      k++;
+      var f = k / STEPS;
+      var e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+      var p = to === 'centre' ? e : 1 - e;
+      setJarsAt(p, k < STEPS);
+      if (k < STEPS) { jarTimer = setTimeout(step, 110); return; }
+      if (to === 'home') setJarsHome(true);
+      done();
+    })();
+  }
+
+  function placeLabels() {
+    if (!geo || !labelsWrap) return;
+    var labels = labelsWrap.children;
+    var w = (geo.colR - geo.colL) / 3 - 10;
+    var topJar = Infinity;
+    for (var q = 0; q < labels.length; q++) topJar = Math.min(topJar, geo.oy + geo.s * (targetOf(q)[1] - JARS[q].h / 2) / 100);
+    for (var i = 0; i < labels.length; i++) {
+      var t = targetOf(i);
+      var px = geo.ox + geo.s * t[0] / 100;
+      var lab = labels[i];
+      lab.style.width = w + 'px';
+      lab.style.left = (px - w / 2) + 'px';
+      lab.style.bottom = (geo.vh - topJar + 8) + 'px';
+    }
+  }
+
+  // ---------- project tabs into the header ----------
+  function moveTabs(intoHeader) {
+    var tabs = document.getElementById('kb-project-tabs');
+    var hc = win.querySelector('.kb-header-center');
+    if (!tabs || !hc) return;
+    if (!tabsHome) tabsHome = tabs.parentNode;
+    if (intoHeader) { if (tabs.parentNode !== hc) hc.appendChild(tabs); hc.classList.add('kb-table-nav'); }
+    else { hc.classList.remove('kb-table-nav'); if (tabs.parentNode === hc && !hc.classList.contains('has-nav')) tabsHome.appendChild(tabs); }
+  }
+
+  // ---------- on / off ----------
+  function shouldBeActive() {
+    return mq.matches && !body.classList.contains('kb-mode-story');
+  }
+
+  function sync() {
+    var want = shouldBeActive();
+    if (want === active) { if (active) { layout(); onScroll(); } return; }
+    active = want;
+    if (active) {
+      build();
+      stage.classList.add('kb-table-mode');
+      moveTabs(true);
+      layout();
+      main.scrollTop = 0;
+      update();
+    } else {
+      stage.classList.remove('kb-table-mode');
+      moveTabs(false);
+      ['left', 'top', 'width', 'height'].forEach(function (p) { main.style[p] = ''; });
+      var rail = win.querySelector('.kb-rail-right[aria-label="Section Tabs"]');
+      if (rail) ['left', 'top', 'width'].forEach(function (p) { rail.style[p] = ''; });
+      clearTimeout(jarTimer); jarBusy = false; jarQueued = null; jarState = 'home';
+      if (built) { setJarsAt(0, false); setJarsHome(true); labelsWrap.classList.remove('is-on'); frameImg.hidden = true; jarEls.concat(jarHomeEls).forEach(function (im) { im.style.visibility = ''; }); }
+      showGroup('L', -1); showGroup('R', -1);
+      if (typeof window.setKitchenDial === 'function' && !body.classList.contains('kb-mode-story')) window.setKitchenDial(0);
+    }
+  }
+
+  if (mq.addEventListener) mq.addEventListener('change', sync); else mq.addListener(sync);
+  new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
+  var wasOpen = false;
+  new MutationObserver(function () {
+    var open = stage.classList.contains('is-open');
+    if (open && !wasOpen) {
+      sync();
+      if (active) { main.scrollTop = 0; showGroup('L', -1); showGroup('R', -1); moveJars('home'); setTimeout(function () { layout(); update(); }, 60); }
+    }
+    wasOpen = open;
+  }).observe(stage, { attributes: true, attributeFilter: ['class'] });
+  sync();
+
+  window.kbTable = { sync: sync, layout: layout, isActive: function () { return active; } };
+})();

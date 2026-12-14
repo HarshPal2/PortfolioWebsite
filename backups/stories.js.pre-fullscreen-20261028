@@ -1,0 +1,265 @@
+/* Kitchen Blog: visual-project stories.
+   Each slide pairs a visual with a short, imagined poem or micro-story about how it might feel.
+   These are creative narratives, not records of the design process. */
+(function () {
+  'use strict';
+  var IMG = 'reading/img/';
+  var NOTE = 'The words beside each visual are imagined poems and stories about how it might feel. They are not a record of how it was made.';
+
+  var PROJECTS = [
+    {
+      id: 'cabin', label: 'Cabin in the Woods',
+      meta: 'Architectural CGI · 2026 · Blender Cycles & Substance',
+      overture: { title: 'Arrival', feel: 'Hush', kind: 'poem', lines: [
+        'Nobody built this to be seen.', 'It was set down like a held breath',
+        'between one leaf and the next.', 'Come slowly.', 'The forest has already decided', 'to let you in.'] },
+      slides: [
+        { img: 'cabin-cabin-hero.webp', alt: 'A timber cabin among tall trees in soft woodland light', title: 'The Clearing', feel: 'Permission to slow down', kind: 'story', text: [
+          'Mara had walked for an hour before she noticed she had stopped checking her phone. The path bent, the trees leaned in, and there it was: small, patient, wearing the afternoon like a shawl.',
+          'She did not feel arrival so much as permission — to be quiet, to be nobody’s reply.'] },
+        { img: 'cabin-cabin-detail-canopy.webp', alt: 'A tree trunk in the foreground with the cabin roof glowing behind it', title: 'Under the Canopy', feel: 'Shelter', kind: 'poem', lines: [
+          'Light comes down in coins,', 'spent by every leaf it passes through.', 'The roof, russet and unhurried,', 'drinks whatever the branches leave.',
+          'Even the shadow here', 'is warm.'] },
+        { img: 'cabin-cabin-detail-gable.webp', alt: 'The cabin gable with a painted band of small flowers', title: 'The Painted Gable', feel: 'Delight in small things', kind: 'story', text: [
+          'Somebody once took the time to paint a ribbon of tiny flowers across the gable, where no one was required to notice.',
+          'That is the whole secret of the place: care that asks for nothing. A child on the porch would find it first and tell everyone, and for a week the cabin would belong to her.'] },
+        { img: 'cabin-cabin-detail-windows.webp', alt: 'Four windows on the cabin, one with a scalloped edge, in dappled light', title: 'Windows, Half Awake', feel: 'Gentle curiosity', kind: 'poem', lines: [
+          'Four dark windows,', 'one with a scalloped edge,', 'like a house caught mid-thought.', 'What it is thinking, nobody asks.',
+          'Inside, a kettle waits', 'to become a reason to stay.'] },
+        { img: 'cabin-cabin-detail-porch.webp', alt: 'The cabin porch rail and steps with green plants growing close', title: 'The Last Step', feel: 'Rest without guilt', kind: 'story', text: [
+          'The rail is worn where hands have rested. Evening comes with the smell of warm timber and leaves, and someone — maybe you, maybe a version of you who had more time — sits on the top step and does nothing.',
+          'It is the most useful thing you will do all week.'] }
+      ]
+    },
+    {
+      id: 'product', label: 'Product Renders',
+      meta: '3D LookDev & Lighting · 2025–2026 · Blender Cycles & Substance',
+      overture: { title: 'Things That Remember', feel: 'Tactile warmth', kind: 'poem', lines: [
+        'Every object keeps a little of every hand.', 'A scratch is a sentence.', 'A glow is a promise.', 'Look closely —', 'these were made to feel touched.'] },
+      slides: [
+        { img: 'product-renders-1psed.webp', alt: 'A glowing lighthouse-shaped lamp against an ivy-shadowed wall', title: 'The Small Lighthouse', feel: 'Safety and nostalgia', kind: 'story', text: [
+          'On the nights the power went out, the family lit the little lighthouse and let it guard the hallway. Its tiny windows glowed like a village that had decided to stay awake for you.',
+          'Nobody was ever afraid of the dark for long in a house with a lighthouse.'] },
+        { img: 'product-renders-harsh-pal-finalrender.webp', alt: 'An olive green instant camera resting on wet stone among ferns', title: 'Olive Green Moment', feel: 'Anticipation', kind: 'poem', lines: [
+          'A click, a whir, a small white tongue of promise.', 'Pictures that arrive slowly', 'teach us to wait for what we love.',
+          'The ground is wet, the fern leans close —', 'the whole world holding still for it.'] },
+        { img: 'product-renders-harsh-pal-image0001.webp', alt: 'Two wooden armchairs with green patterned cushions in a pink room with monstera leaves', title: 'Two Chairs, One Pink Afternoon', feel: 'Welcome and conversation', kind: 'story', text: [
+          'They were placed facing each other, a little apart, the way people sit when they have something kind to say and are choosing the words.',
+          'The room was the colour of the first hour of a good day. Someone was about to arrive, and for once nobody was in a hurry.'] },
+        { img: 'product-renders-img-11.webp', alt: 'A small tree whose branches carry a cluster of colourful lit houses', title: 'The Tree That Grew a Neighbourhood', feel: 'Belonging and wonder', kind: 'story', text: [
+          'Every window is a small lit yes. Somewhere a tree decided that home did not have to be one place, and so it grew a street of them, each painted for a different mood.',
+          'If you have ever missed a place you had not been to yet, this one is for you.'] },
+        { img: 'product-renders-img-3.webp', alt: 'A weathered brass gramophone on a wooden base', title: 'Echo in Brass', feel: 'Longing', kind: 'poem', lines: [
+          'The horn remembers what the room forgot.', 'Dust on the lid, a song in the groove,', 'and a patina only time',
+          'and tenderness can paint.', 'Press play. Let the past', 'speak in its own slow weather.'] },
+        { img: 'product-renders-img-9.webp', alt: 'Three cream vases with blue wildflowers in dappled window light', title: 'Three Vases, One Window', feel: 'Calm attention', kind: 'story', text: [
+          'Morning pushes through the leaves and lands on the shelf as if it were looking for something. The vases do not mind. The bluebells lean toward it, the way people lean toward good news.',
+          'Nothing is happening here, and that is exactly the point.'] }
+      ]
+    },
+    {
+      id: 'biophilic', label: 'Biophilic Interior',
+      meta: 'Spatial & Interior CGI · 2025 · Blender Cycles & Substance 3D',
+      overture: { title: 'Bring the Outside In', feel: 'Restoration', kind: 'poem', lines: [
+        'What if a room could exhale?', 'Cedar to hold your shoulders,', 'water to hold the light,', 'a garden leaning in at the glass',
+        'to ask how you are.'] },
+      slides: [
+        { img: 'biophilic-environment-img-8.webp', alt: 'A living space with an armchair, tea table and hanging swing seat facing a garden', title: 'The Room That Waits', feel: 'Relief', kind: 'story', text: [
+          'After a day of screens and corners, Anika stepped in, and her shoulders did the thing shoulders do when they finally believe it is safe.',
+          'Sun-dapple drifted across the floor like slow weather. Nothing was asked of her. The room simply held out its arms.'] },
+        { img: 'biophilic-environment-img-3.webp', alt: 'A wooden armchair beside a glass-topped tea table with a teapot and cups', title: 'Tea, and the Company of Light', feel: 'Comfortable solitude', kind: 'poem', lines: [
+          'A pot, two cups, one quiet chair.', 'The glass table keeps the sun like a secret.', 'Sit. Let the steam draw',
+          'its slow cursive in the air —', 'you are allowed to be unreachable.'] },
+        { img: 'biophilic-environment-img-4.webp', alt: 'A hanging swing sofa with green and blue cushions beside the garden', title: 'The Swing', feel: 'Playful ease', kind: 'story', text: [
+          'A bench that hangs from the ceiling is a promise of childhood. The cushions are the green of new leaves; the ropes remember every push.',
+          'You would say you only sat down for a minute, and the garden would let you believe it for an hour.'] },
+        { img: 'biophilic-environment-img-6.webp', alt: 'A curved honey-wood media console with two small lanterns and a slatted screen', title: 'Warm Wood, Low Light', feel: 'Winding down', kind: 'poem', lines: [
+          'A low curve of honeyed wood,', 'two small lanterns keeping watch.', 'Even the place for screens',
+          'has been taught to be gentle.', 'Evening here', 'does not have to be loud.'] },
+        { img: 'biophilic-environment-img.webp', alt: 'A cedar slat screen above a calm emerald indoor pool beside a garden terrace', title: 'The Emerald Water', feel: 'Stillness', kind: 'story', text: [
+          'This pool is not for laps; it is for looking into. Green as a held thought, it lays the slats’ shadows across the floor and lets the day go quiet.',
+          'People come here to remember the sound of their own breathing.'] }
+      ]
+    },
+    {
+      id: 'posters', label: 'Poster Collection',
+      meta: 'Poster & Art Direction · 2025–2026 · Digital Collage & Vector Art',
+      overture: { title: 'Two Moods, One Wall', feel: 'Wonder and warmth', kind: 'poem', lines: [
+        'On one wall, the night where dreams are kept —', 'recorded, rewound, replayed.', 'On the other, a duck, a cat,',
+        'and the audacity of joy.', 'Both ask the same thing:', 'what do you feel,', 'and will you say it out loud?'] },
+      slides: [
+        { img: 'posters-harsh-590028088-4-5.webp', alt: 'SOMNIUM Dreams poster: a night sky of purple clouds, mountains and a comet', title: 'Somnium Dreams', feel: 'Wonder', kind: 'poem', lines: [
+          'Capture the dream. Replay the imagination.', 'A comet stitches the dark to the dawn,', 'and the mountains lean in to listen.',
+          'Whatever you lose in waking', 'is waiting, perfectly kept.'] },
+        { img: 'posters-poster-1iteration-1.webp', alt: 'SOMNIA poster: a recording camera eye above a sleeper, and a traveller walking toward a wreck on a green horizon', title: 'Somnia', feel: 'Awe, with a little unease', kind: 'story', text: [
+          'The camera eye never blinks, but the sleeper’s does. Somewhere between recording and remembering, a lone traveller walks a green horizon toward a wreck from another world.',
+          'In a future where dreams can be played back, the question is not what we will see. It is who we will be when we are watched while we sleep.'] },
+        { img: 'posters-poster-4somnium4.webp', alt: 'SOMNIUM Dreamplay poster: an upside-down city, a falling figure, and a REC frame', title: 'Dreamplay', feel: 'Dizzy delight', kind: 'poem', lines: [
+          'The city flips, the sky pours down,', 'a book turns its pages in the clouds.', 'Every dream has a story;',
+          'press REC, and the story', 'learns your name.'] },
+        { img: 'posters-poster-1-harsh.webp', alt: 'A yellow duckling with three pink hearts on a purple background and a pun about quacking', title: 'A Small Declaration', feel: 'Affection', kind: 'story', text: [
+          'Some feelings are too big for serious fonts. So: a duckling, three little hearts, and a very bad pun, delivered with total sincerity.',
+          'The person who receives it will pretend to groan. They will keep it on the fridge for years.'] },
+        { img: 'posters-poster-2-harsh.webp', alt: 'An orange cat curled up with a heart-shaped tail on a deep maroon background', title: 'Cat-itude', feel: 'Smug comfort', kind: 'poem', lines: [
+          'Half-lidded, curled, entirely sure.', 'The tail makes a heart,', 'because even the aloof',
+          'are quietly hoping', 'to be loved.'] },
+        { img: 'posters-poster-3-harsh.webp', alt: 'A yellow character in round sunglasses holding a red rose on a blue background', title: 'Too Cool to Fall… Almost', feel: 'Gentle humour', kind: 'story', text: [
+          'The rose is in the beak, the shades are on, and the confidence is absolute — right up until the smallest wobble.',
+          'This one is for anyone who has ever pretended to be calm. It says: you are allowed to be almost. We saw it, and we loved it anyway.'] }
+      ]
+    }
+  ];
+
+  var stage = document.getElementById('kitchen-blog-stage');
+  var body = document.getElementById('kb-window-body');
+  var main = document.getElementById('kb-story-main');
+  var rail = document.getElementById('kb-story-rail');
+  var railTabs = document.getElementById('kb-story-tabs');
+  var tabsRow = document.getElementById('kb-project-tabs');
+  var counter = document.getElementById('kitchen-sec-counter');
+  var counterTag = document.querySelector('#kitchen-header-sections .kb-sec-tag');
+  var pagerCount = document.getElementById('kb-pager-count');
+  var prevBtn = document.getElementById('kb-prev');
+  var nextBtn = document.getElementById('kb-next');
+  if (!stage || !body || !main || !tabsRow || !prevBtn || !nextBtn) return;
+
+  var current = 'glusight';
+  var built = {};     // project id -> { slides: [el], tabs: [el] }
+  var idx = 0;
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  function bodyHtml(s) {
+    if (s.kind === 'poem') return '<div class="kb-st-poem">' + s.lines.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</div>';
+    return '<div class="kb-st-story">' + s.text.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') + '</div>';
+  }
+
+  function build(p) {
+    var slides = [{ over: true }].concat(p.slides);
+    var els = slides.map(function (s, i) {
+      var el = document.createElement('section');
+      el.className = 'kb-story-slide';
+      el.setAttribute('data-project', p.id);
+      el.hidden = true;
+      var data = s.over ? p.overture : s;
+      var visual;
+      if (s.over) {
+        visual = '<div class="kb-st-visual kb-st-mosaic">' + p.slides.map(function (x) {
+          return '<img src="' + IMG + x.img + '" alt="" decoding="async">'; }).join('') + '</div>';
+      } else {
+        visual = '<div class="kb-st-visual"><img src="' + IMG + s.img + '" alt="' + esc(s.alt) + '" loading="lazy" decoding="async"></div>';
+      }
+      el.innerHTML = visual + '<div class="kb-st-text">' +
+        '<span class="kb-st-eyebrow">' + esc(p.label) + ' · ' + pad(i + 1) + '</span>' +
+        '<h3 class="kb-st-title">' + esc(data.title) + '</h3>' +
+        '<span class="kb-st-kind">' + (data.kind === 'poem' ? 'A poem' : 'A story') + '</span>' +
+        bodyHtml(data) +
+        '<span class="kb-st-feel"><b>Feeling</b> ' + esc(data.feel) + '</span>' +
+        (s.over ? '<span class="kb-st-meta">' + esc(p.meta) + '</span><span class="kb-st-note">' + esc(NOTE) + '</span>' : '') +
+        '</div>';
+      var vi = el.querySelector('.kb-st-visual:not(.kb-st-mosaic) img');
+      if (vi) {
+        var mark = function () { if (vi.naturalHeight && vi.naturalWidth / vi.naturalHeight > 1.25) el.classList.add('kb-st-wide'); };
+        if (vi.complete) mark(); else vi.addEventListener('load', mark);
+      }
+      main.appendChild(el);
+      return el;
+    });
+    var tabs = slides.map(function (s, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'kb-st-tab'; b.setAttribute('data-i', i);
+      b.innerHTML = '<span class="kb-st-tab-num">' + pad(i + 1) + '.</span> ' + esc(s.over ? p.overture.title : s.title);
+      b.addEventListener('click', function () { go(i, true); });
+      return b;
+    });
+    built[p.id] = { slides: els, tabs: tabs, project: p };
+  }
+
+  function counterText() { var b = built[current]; return pad(idx + 1) + ' / ' + pad(b.slides.length); }
+
+  function go(i, animate) {
+    var b = built[current]; if (!b) return;
+    i = Math.max(0, Math.min(b.slides.length - 1, i));
+    idx = i;
+    b.slides.forEach(function (el, k) {
+      var on = k === i;
+      el.hidden = !on;
+      if (on && animate) { el.classList.remove('kb-page-enter'); void el.offsetWidth; el.classList.add('kb-page-enter'); }
+    });
+    b.tabs.forEach(function (t, k) { t.classList.toggle('active', k === i); });
+    if (counter) counter.textContent = counterText();
+    if (pagerCount) pagerCount.textContent = counterText();
+    prevBtn.disabled = i <= 0;
+    nextBtn.disabled = i >= b.slides.length - 1;
+  }
+
+  function setProject(id, animate) {
+    if (!id || (id !== 'glusight' && !PROJECTS.some(function (p) { return p.id === id; }))) return;
+    var was = current;
+    current = id;
+    [].forEach.call(tabsRow.querySelectorAll('.kb-project-tab'), function (t) {
+      var on = t.getAttribute('data-project') === id;
+      t.classList.toggle('active', on); t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var story = id !== 'glusight';
+    body.classList.toggle('kb-mode-story', story);
+    if (story) {
+      if (!built[id]) build(PROJECTS.filter(function (p) { return p.id === id; })[0]);
+      [].forEach.call(main.children, function (el) { el.hidden = true; });
+      railTabs.innerHTML = '';
+      built[id].tabs.forEach(function (t) { railTabs.appendChild(t); });
+      if (counterTag) counterTag.textContent = 'SLIDE';
+      go(0, animate !== false);
+    } else {
+      [].forEach.call(main.children, function (el) { el.hidden = true; });
+      if (counterTag) counterTag.textContent = 'SECTIONS';
+      if (typeof window.setKitchenDial === 'function') window.setKitchenDial(0);
+      if (was !== 'glusight') { var sp = document.getElementById('kb-sec-01'); if (sp) { sp.classList.remove('kb-page-enter'); void sp.offsetWidth; sp.classList.add('kb-page-enter'); } }
+    }
+  }
+
+  tabsRow.addEventListener('click', function (e) {
+    var t = e.target.closest('.kb-project-tab'); if (!t) return;
+    e.preventDefault();
+    setProject(t.getAttribute('data-project'), true);
+  });
+
+  // Route pager buttons and arrow keys to the story while a story project is showing.
+  document.addEventListener('click', function (e) {
+    if (current === 'glusight') return;
+    var btn = e.target.closest && e.target.closest('#kb-prev, #kb-next');
+    if (!btn) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    go(idx + (btn.id === 'kb-next' ? 1 : -1), true);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (current === 'glusight' || !stage.classList.contains('is-open')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var d = (e.key === 'ArrowRight' || e.key === 'PageDown') ? 1 : (e.key === 'ArrowLeft' || e.key === 'PageUp') ? -1 : 0;
+    if (!d) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    go(idx + d, true);
+  }, true);
+  var sx = 0, sy = 0, tracking = false;
+  main.addEventListener('touchstart', function (e) { tracking = e.touches.length === 1; if (tracking) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  main.addEventListener('touchend', function (e) {
+    if (!tracking) return; tracking = false;
+    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) go(idx + (dx < 0 ? 1 : -1), true);
+  }, { passive: true });
+
+  // Always start on GluSight when the blog is (re)opened.
+  new MutationObserver(function () {
+    if (!stage.classList.contains('is-open') && current !== 'glusight') {
+      current = 'glusight';
+      body.classList.remove('kb-mode-story');
+      [].forEach.call(tabsRow.querySelectorAll('.kb-project-tab'), function (t) {
+        var on = t.getAttribute('data-project') === 'glusight'; t.classList.toggle('active', on); t.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      if (counterTag) counterTag.textContent = 'SECTIONS';
+      [].forEach.call(main.children, function (el) { el.hidden = true; });
+    }
+  }).observe(stage, { attributes: true, attributeFilter: ['class'] });
+
+  window.kbOpenProject = setProject;   // e.g. kbOpenProject('cabin') from the kitchen scene later
+})();
