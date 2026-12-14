@@ -1294,13 +1294,14 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'living',
       label: 'Projects',
       shape: 'polygon',
+      // the open door on the left (points: % of the room image)
       bounds: Object.freeze({
-        left: '8%',
-        top: '18%',
-        width: '24%',
-        height: '62%'
+        left: '0%',
+        top: '0%',
+        width: '100%',
+        height: '100%'
       }),
-      polygon: '12,36 47,40 46,80.5 9.5,88.5',
+      polygon: '12.5,40.6 20.7,41.8 20.8,67.4 12.7,71.0',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1320,13 +1321,14 @@ document.addEventListener('DOMContentLoaded', () => {
       room: 'living',
       label: 'Contact Me',
       shape: 'polygon',
+      // the door on the right (points: % of the room image)
       bounds: Object.freeze({
-        left: '82.3%',
-        top: '42.5%',
-        width: '9.4%',
-        height: '27.9%'
+        left: '0%',
+        top: '0%',
+        width: '100%',
+        height: '100%'
       }),
-      polygon: '0.0,0.0 97.8,-7.5 100.0,109.0 2,92.0',
+      polygon: '83.5,41.8 93.1,38.7 93.3,69.8 83.8,67.9',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1372,16 +1374,15 @@ document.addEventListener('DOMContentLoaded', () => {
       id: 'officeContact',
       room: 'office',
       label: 'Contact Me',
-      shape: 'path',
+      shape: 'polygon',
+      // the standing figure and its glow (points: % of the room image)
       bounds: Object.freeze({
         left: '0%',
         top: '0%',
         width: '100%',
         height: '100%'
       }),
-      viewBox: '0 0 480 480',
-      preserveAspectRatio: 'none',
-      path: 'M276.74,270.78c-.06-.07-.05-.19-.04-.44.01-.68.02-1.36.04-2.04.05-2.72.1-5.43.15-8.15.1-5.43.19-10.86.29-16.29.05-2.77.1-5.54.15-8.31.02-.96.04-1.94.33-2.86.95-2.96,4.29-4.31,7.24-5.28.72-2.81-1.26-5.66-1.12-8.56.05-1.03.37-2.05.93-2.92,1.04-1.61,2.92-2.67,4.84-2.62s3.78,1.26,4.52,3.03c.8,1.89.3,4.09-.53,5.97-.63,1.43-1.45,2.77-2.42,3.99,2.55.37,5.05,1.09,7.4,2.15.36.16.73.34.99.64.31.35.42.83.52,1.29.45,2.22.55,4.5.65,6.76.15,3.48.31,6.95.46,10.43.05,1.13.1,2.28-.12,3.39-.22,1.13-.71,2.18-1.08,3.27-.76,2.27-.97,4.69-1.17,7.07-.36,4.21-.72,8.43-.6,12.66-5.36-.78-10.72-1.56-16.08-2.34-1.34-.2-2.68-.39-4.02-.59-.32-.05-.64-.09-.96-.14-.2-.03-.3-.05-.35-.11Z',
+      polygon: '56.6,45.2 58.2,44.2 61.2,44.1 62.5,45.2 62.8,48.1 63.3,51.2 63.0,57.0 59.4,58.3 55.3,58.0 55.0,53.1 55.3,48.7 56.4,47.8 56.5,46.5',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ffffff',
@@ -1398,13 +1399,15 @@ document.addEventListener('DOMContentLoaded', () => {
       id: 'kitchenBlog',
       room: 'kitchen',
       label: 'Case Study',
-      shape: 'rect',
+      shape: 'polygon',
+      // the top of the island counter (points: % of the room image)
       bounds: Object.freeze({
-        left: '41%',
-        top: '54%',
-        width: '26%',
-        height: '22%'
+        left: '0%',
+        top: '0%',
+        width: '100%',
+        height: '100%'
       }),
+      polygon: '42.8,60.0 53.4,57.3 59.3,56.5 68.7,57.1 68.5,58.2 55.4,61.1 43.1,60.7',
       interactionType: 'both',
       cursor: 'pointer',
       glowColor: '#ff7a18',
@@ -1895,6 +1898,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.querySelectorAll('.kitchen-index-btn').forEach((btn) => {
+    // start loading the book (and the counter frame) as soon as someone reaches for the index
+    const warm = () => {
+      if (currentRoom !== 'kitchen' || isScrollLocked) return;
+      preloadSequence('kitchen_counter', false);
+    };
+    btn.addEventListener('pointerenter', warm);
+    btn.addEventListener('focus', warm);
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       if (isScrollLocked && (!isKitchenBlogOpen || !isKitchenBlogOpen())) return;
@@ -2212,8 +2222,21 @@ document.addEventListener('DOMContentLoaded', () => {
     return currentRoom === 'kitchen' && isKitchenTableMode() && !prefersReducedMotion && !!sequences.kitchen_counter;
   }
 
-  function playCounterWalk(forward, done) {
+  function playCounterWalk(forward, done, instant) {
     counterBusy = true;
+    if (instant) {
+      // From the kitchen index: no walk, cut straight to the counter (its last frame).
+      const seq = sequences.kitchen_counter;
+      const frames = frameCache.kitchen_counter || preloadSequence('kitchen_counter', false);
+      const last = frames[frames.length - 1] || null;
+      withLoader(new Promise((res) => whenFrameReady(last, res))).then(() => {
+        const canvas = getActiveCanvas();
+        if (canvas && last && last.naturalWidth) drawFrameToCanvas(canvas, last);
+        counterBusy = false;
+        if (done) done();
+      });
+      return;
+    }
     const frames = preloadSequence('kitchen_counter', !forward);
     const ordered = forward ? frames : frames.slice().reverse();
     warmSequenceHead(frames, !forward, 6);
@@ -2230,7 +2253,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // The case studies live in a book on the counter (lab/book/), shown in a frame over the room.
   // The frame starts loading as the walk to the counter begins, waits there, and the book slides
   // in once the walk ends; the Loading pill covers any wait. Closing removes the frame.
-  const BOOK_SRC = 'lab/book/?embed=1&v=2';
+  const BOOK_SRC = 'lab/book/?embed=1&v=3';
   let bookFrame = null;
   let bookReady = null;        // resolves when the book page has its counter and fonts
   let bookReadyResolve = null;
@@ -2305,10 +2328,12 @@ document.addEventListener('DOMContentLoaded', () => {
       InteractiveObjectManager.hideTooltip();
       InteractiveObjectManager.setInteractiveEnabled(false);
       fadeUIOut();
+      const instant = !!(opts && opts.project);
+      if (instant && bookFrame) bookFrame.classList.add('is-instant');
       playCounterWalk(true, () => {
         counterAtTable = true;
         openKitchenBlog({ atCounter: true });
-      });
+      }, instant);
       return;
     }
     InteractiveObjectManager.hideTooltip();

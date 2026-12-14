@@ -367,6 +367,8 @@
     var body = [];
     tocStarts = [];
     C.projects.forEach(function (p) {
+      // every project opens on a fresh spread: its first page is a left-hand page (odd index)
+      if (!G.portrait && (3 + body.length) % 2 === 0) body.push({ nodes: [], run: '', blank: true });
       tocStarts.push(3 + body.length);
       if (p.sections) body = body.concat(flow(glusightBlocks(p), p.label));
       else { body.push(opener(p)); body = body.concat(flow(visualBlocks(p), p.label)); }
@@ -405,7 +407,7 @@
       } else {
         pg.innerHTML = d.html;
       }
-      if (!d.cover && !d.inside && i > 2) { var num = h('div', 'page-num'); num.textContent = i; pg.appendChild(num); }
+      if (!d.cover && !d.inside && i > 2 && !(d.body && d.body.blank)) { var num = h('div', 'page-num'); num.textContent = i; pg.appendChild(num); }
       // the jaali light lives on the paper itself, so it can never fall on bare counter
       pg.classList.add(!G.portrait && i % 2 === 0 ? 'side-r' : 'side-l');
       var pl = h('div', 'page-light'); pl.setAttribute('aria-hidden', 'true'); pg.appendChild(pl);

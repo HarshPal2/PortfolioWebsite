@@ -4163,3 +4163,4 @@ html.is-transition-loading * { cursor: progress !important; }
 @media (prefers-reduced-motion: reduce) {
   .kitchen-index, .ui-container.room-kitchen:not(.ui-hidden) .kitchen-index { transition: opacity 0.3s ease, visibility 0s; transform: translate(0, -50%); }
 }
+#kitchen-blog-stage .book-frame.is-instant { transition: none; }
