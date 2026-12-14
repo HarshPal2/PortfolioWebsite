@@ -1911,7 +1911,7 @@ html[data-room="pc"] .video-wrapper { background-image: url('Media/BedroomToPCSc
 .kitchen-intro-btn:hover {
   background: #ff7a18;
   color: #ffffff;
-  box-shadow: 0 8px 24px rgba(255, 122, 24, 0.35);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 /* ==========================================================================
@@ -2020,7 +2020,7 @@ html[data-room="pc"] .video-wrapper { background-image: url('Media/BedroomToPCSc
   color: #ffffff;
   border-color: #ff7a18;
   transform: translateY(-3px);
-  box-shadow: 0 12px 30px rgba(255, 122, 24, 0.4);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
 }
 
 .hood-exit-arrow {
