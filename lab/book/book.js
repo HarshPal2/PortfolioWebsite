@@ -222,7 +222,7 @@
   var tiltSeq = [-1.6, 1.2, -0.7, 1.8, -1.1, 0.6];
   var tiltI = 0;
 
-  function makePrint(src, alt, cap, w, hgt, maxW, maxH) {
+  function makePrint(src, alt, cap, w, hgt, maxW, maxH, video) {
     var b = h('button', 'print');
     b.type = 'button';
     b.setAttribute('aria-label', 'Take out the print' + (cap ? ': ' + cap : (alt ? ': ' + alt : '')));
@@ -237,7 +237,14 @@
     b.style.width = (iw + 18) + 'px';
     b.appendChild(im);
     if (cap) { var c = h('span', 'cap'); c.textContent = cap; b.appendChild(c); }
-    b._data = { src: src, alt: alt, cap: cap, r: r };
+    if (video) {
+      // a film print: a play mark on the still; taking it out plays the film
+      b.classList.add('is-film');
+      b.setAttribute('aria-label', 'Play the film' + (cap ? ': ' + cap : (alt ? ': ' + alt : '')));
+      var pm = h('span', 'play-mark'); pm.setAttribute('aria-hidden', 'true'); b.appendChild(pm);
+      pm.style.top = (9 + Math.round(iw / r) / 2) + 'px';
+    }
+    b._data = { src: src, alt: alt, cap: cap, r: r, video: video || null };
     return b;
   }
 
@@ -343,7 +350,7 @@
   function visualBlocks(p) {
     var list = [], innerW = G.pw - 80, maxH = G.ph * 0.6;
     p.slides.forEach(function (s) {
-      var pr = makePrint(s.src, s.alt, '', s.w, s.h, innerW, maxH);
+      var pr = makePrint(s.src, s.alt, '', s.w, s.h, innerW, maxH, s.video);
       pr._break = true;
       list.push(pr);
       var t = h('h3'); t.textContent = s.title; list.push(t);
@@ -582,7 +589,15 @@
     var rect = img.getBoundingClientRect();
     var r = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : d.r;
     var el = h('div', 'loose-print');
-    var im = h('img'); im.src = d.src; im.alt = d.alt || ''; el.appendChild(im);
+    var im;
+    if (d.video) {
+      im = h('video');
+      im.src = d.video; im.poster = d.src; im.controls = true; im.playsInline = true; im.autoplay = true;
+      im.setAttribute('aria-label', d.alt || 'Film');
+      el.classList.add('is-film');
+      im.addEventListener('click', function (e) { e.stopPropagation(); });   // using the controls must not put the print back
+    } else { im = h('img'); im.src = d.src; im.alt = d.alt || ''; }
+    el.appendChild(im);
     if (d.cap) { var c = h('div', 'cap'); c.textContent = d.cap; el.appendChild(c); }
     var capH = d.cap ? 46 : 12;
     var maxW = Math.min(G.vw * (G.portrait ? 0.9 : 0.58), 980), maxH = G.vh * 0.74;
@@ -615,6 +630,7 @@
   function putBack() {
     if (!loose || !loose.ready) return;
     var L = loose; L.ready = false;
+    var film = L.el.querySelector('video'); if (film) film.pause();
     var b = L.btn.querySelector('img').getBoundingClientRect();
     var sx = L.x, sy = L.y, s1 = L.s, r1 = L.r;
     var tx = b.left + b.width / 2, ty = b.top + b.height / 2, ts = (b.width + 18) / L.W, tr = L.from.r;

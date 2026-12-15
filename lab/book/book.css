@@ -189,3 +189,15 @@ button { font: inherit; }
 /* embedded in the house: the walk's last frame shows through until the counter fades in */
 html.embedded, html.embedded body { background: transparent; }
 html.on-house .scene { display: none; }
+
+/* film prints: a still with a play mark; taken out, it plays */
+.print.is-film { position: relative; }
+.print .play-mark {
+  position: absolute; left: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+  background: rgba(20, 16, 12, 0.62); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85) inset; pointer-events: none;
+}
+.print .play-mark::after {
+  content: ''; position: absolute; left: 23px; top: 18px; border-style: solid; border-width: 11px 0 11px 18px;
+  border-color: transparent transparent transparent #fff;
+}
+.loose-print video { display: block; width: 100%; height: auto; background: #000; }
