@@ -2279,7 +2279,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // The case studies live in a book on the counter (lab/book/), shown in a frame over the room.
   // The frame starts loading as the walk to the counter begins, waits there, and the book slides
   // in once the walk ends; the Loading pill covers any wait. Closing removes the frame.
-  const BOOK_SRC = 'lab/book/?embed=1&v=6';
+  const BOOK_SRC = 'lab/book/?embed=1&v=7';
   let bookFrame = null;
   let bookReady = null;        // resolves when the book page has its counter and fonts
   let bookReadyResolve = null;

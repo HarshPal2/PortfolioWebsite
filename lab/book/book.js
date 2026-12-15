@@ -316,7 +316,7 @@
 
   function glusightBlocks(p) {
     var list = [];
-    var innerW = G.pw - 80, maxH = G.ph * 0.44;
+    var innerW = G.pw - 80, maxH = G.ph * 0.52;
     p.sections.forEach(function (sec, si) {
       var first = true;
       sec.forEach(function (b) {
